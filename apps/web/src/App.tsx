@@ -13,7 +13,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { layoutGraph } from "./layout";
 import { FAULTS, MOCK_CASCADE, MOCK_GRAPH, MOCK_SNIPPETS } from "./mock";
-import type { GraphNode, Severity } from "./types";
+import type { GraphNode, GraphView, Hop, Severity } from "./types";
 
 interface CircuitNodeData extends Record<string, unknown> {
   node: GraphNode;
@@ -24,6 +24,32 @@ interface CircuitNodeData extends Record<string, unknown> {
 type CircuitNode = Node<CircuitNodeData, "circuit">;
 
 const SEVERITIES: Severity[] = ["HARD_CRASH", "SILENT_CORRUPTION", "GRACEFUL_DEGRADE"];
+const LIVE_REPOS = ["dub", "dub-smoke"];
+
+function isGraphView(value: unknown): value is GraphView {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as { nodes?: unknown; edges?: unknown; repo?: unknown };
+  return (
+    Array.isArray(candidate.nodes) &&
+    Array.isArray(candidate.edges) &&
+    typeof candidate.repo === "object" &&
+    candidate.repo !== null
+  );
+}
+
+async function fetchFirstGraph(): Promise<GraphView | null> {
+  for (const repo of LIVE_REPOS) {
+    try {
+      const response = await fetch(`/api/artifacts/chaosmap?repo=${repo}`);
+      if (!response.ok) continue;
+      const data: unknown = await response.json();
+      if (isGraphView(data)) return data;
+    } catch {
+      // try the next artifact
+    }
+  }
+  return null;
+}
 
 function CircuitNodeView({ data }: NodeProps<CircuitNode>) {
   const { node, severity, hop } = data;
@@ -51,8 +77,24 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [fault, setFault] = useState<string>(FAULTS[0]);
+  const [graph, setGraph] = useState<GraphView>(MOCK_GRAPH);
+  const [hops, setHops] = useState<Hop[]>(MOCK_CASCADE);
+  const [live, setLive] = useState(false);
 
-  const maxHop = Math.max(...MOCK_CASCADE.map((hop) => hop.hop));
+  useEffect(() => {
+    let cancelled = false;
+    void fetchFirstGraph().then((data) => {
+      if (cancelled || !data) return;
+      setGraph(data);
+      setHops([]);
+      setLive(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const maxHop = hops.length > 0 ? Math.max(...hops.map((hop) => hop.hop)) : 0;
 
   useEffect(() => {
     if (!playing) return;
@@ -66,16 +108,16 @@ export default function App() {
 
   const severityByNode = useMemo(() => {
     const map = new Map<string, { severity: Severity; hop: number }>();
-    for (const hop of MOCK_CASCADE) {
+    for (const hop of hops) {
       if (hop.hop > activeHop) continue;
       map.set(hop.nodeId, { severity: hop.severity, hop: hop.hop });
     }
     return map;
-  }, [activeHop]);
+  }, [hops, activeHop]);
 
   const nodes = useMemo<CircuitNode[]>(
     () =>
-      layoutGraph(MOCK_GRAPH).map(({ node, position }) => {
+      layoutGraph(graph).map(({ node, position }) => {
         const hit = severityByNode.get(node.id);
         return {
           id: node.id,
@@ -87,12 +129,12 @@ export default function App() {
           },
         };
       }),
-    [severityByNode],
+    [graph, severityByNode],
   );
 
   const edges = useMemo<Edge[]>(
     () =>
-      MOCK_GRAPH.edges.map((edge) => {
+      graph.edges.map((edge) => {
         const from = severityByNode.get(edge.from);
         const to = severityByNode.get(edge.to);
         const active = Boolean(from && to);
@@ -106,17 +148,18 @@ export default function App() {
           markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
         };
       }),
-    [severityByNode],
+    [graph, severityByNode],
   );
 
-  const selected = MOCK_GRAPH.nodes.find((node) => node.id === selectedId);
+  const selected = graph.nodes.find((node) => node.id === selectedId);
   const selectedHit = selectedId ? severityByNode.get(selectedId) : undefined;
   const snippet = selected ? MOCK_SNIPPETS[selected.id] : undefined;
 
   const run = useCallback(() => {
+    if (maxHop === 0) return;
     setActiveHop(0);
     setPlaying(true);
-  }, []);
+  }, [maxHop]);
 
   const reset = useCallback(() => {
     setPlaying(false);
@@ -131,9 +174,10 @@ export default function App() {
           <span className="brand__name">ChaosMap</span>
         </div>
         <div className="repo-pill">
-          {MOCK_GRAPH.repo.name}
-          <span>@ {MOCK_GRAPH.repo.commitSha}</span>
+          {graph.repo.name}
+          <span>@ {graph.repo.commitSha.slice(0, 7)}</span>
         </div>
+        {live ? <div className="live-pill">live artifact</div> : null}
         <div className="controls">
           <button type="button" className="btn btn--ghost" onClick={reset}>
             Reset
@@ -141,7 +185,12 @@ export default function App() {
           <span className="hop-meter">
             Hop {activeHop} / {maxHop}
           </span>
-          <button type="button" className="btn btn--primary" onClick={run}>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={run}
+            disabled={maxHop === 0}
+          >
             {playing ? "Tracing" : "Run cascade"}
           </button>
         </div>
@@ -162,7 +211,7 @@ export default function App() {
                 }}
               >
                 <span className="fault__name">{name}</span>
-                <span className="fault__hops">{MOCK_CASCADE.length} hops</span>
+                <span className="fault__hops">{hops.length} hops</span>
               </button>
             ))}
           </div>

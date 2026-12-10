@@ -91,6 +91,16 @@ button {
   color: var(--muted);
 }
 
+.live-pill {
+  padding: 4px 9px;
+  border: 1px solid rgba(111, 174, 143, 0.35);
+  border-radius: 999px;
+  color: var(--degrade);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .controls {
   display: flex;
   align-items: center;
@@ -134,6 +144,11 @@ button {
 
 .btn--primary:hover {
   background: #d6b87c;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .btn--block {
