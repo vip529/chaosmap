@@ -38,18 +38,66 @@ function isGraphView(value: unknown): value is GraphView {
   );
 }
 
-async function fetchFirstGraph(): Promise<GraphView | null> {
+function isHop(value: unknown): value is Hop {
+  if (typeof value !== "object" || value === null) return false;
+  const hop = value as Record<string, unknown>;
+  return (
+    typeof hop.nodeId === "string" &&
+    typeof hop.hop === "number" &&
+    typeof hop.severity === "string" &&
+    typeof hop.mechanism === "string"
+  );
+}
+
+interface SimulationArtifact {
+  hops: Hop[];
+  testCode: string | null;
+}
+
+function parseSimulation(value: unknown): SimulationArtifact | null {
+  if (typeof value !== "object" || value === null) return null;
+  const candidate = value as { hops?: unknown; regressionTest?: unknown };
+  if (!Array.isArray(candidate.hops)) return null;
+  let testCode: string | null = null;
+  if (typeof candidate.regressionTest === "object" && candidate.regressionTest !== null) {
+    const code = (candidate.regressionTest as { code?: unknown }).code;
+    if (typeof code === "string") testCode = code;
+  }
+  return { hops: candidate.hops.filter(isHop), testCode };
+}
+
+async function fetchJson(path: string): Promise<unknown> {
+  try {
+    const response = await fetch(path);
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+interface LiveArtifacts {
+  graph: GraphView;
+  hops: Hop[];
+  testCode: string | null;
+}
+
+async function fetchLiveArtifacts(): Promise<LiveArtifacts | null> {
   for (const repo of LIVE_REPOS) {
-    try {
-      const response = await fetch(`/api/artifacts/chaosmap?repo=${repo}`);
-      if (!response.ok) continue;
-      const data: unknown = await response.json();
-      if (isGraphView(data)) return data;
-    } catch {
-      // try the next artifact
-    }
+    const graph = await fetchJson(`/api/artifacts/chaosmap?repo=${repo}`);
+    if (!isGraphView(graph)) continue;
+    const simulation = parseSimulation(await fetchJson(`/api/artifacts/simulation?repo=${repo}`));
+    return { graph, hops: simulation?.hops ?? [], testCode: simulation?.testCode ?? null };
   }
   return null;
+}
+
+function isSourceExcerpt(value: unknown): value is { excerpt: string } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { excerpt?: unknown }).excerpt === "string"
+  );
 }
 
 function CircuitNodeView({ data }: NodeProps<CircuitNode>) {
@@ -80,14 +128,17 @@ export default function App() {
   const [fault, setFault] = useState<string>(FAULTS[0]);
   const [graph, setGraph] = useState<GraphView>(MOCK_GRAPH);
   const [hops, setHops] = useState<Hop[]>(MOCK_CASCADE);
+  const [testCode, setTestCode] = useState<string | null>(null);
   const [live, setLive] = useState(false);
+  const [sourceExcerpt, setSourceExcerpt] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void fetchFirstGraph().then((data) => {
+    void fetchLiveArtifacts().then((data) => {
       if (cancelled || !data) return;
-      setGraph(data);
-      setHops([]);
+      setGraph(data.graph);
+      setHops(data.hops);
+      setTestCode(data.testCode);
       setLive(true);
     });
     return () => {
@@ -115,6 +166,12 @@ export default function App() {
     }
     return map;
   }, [hops, activeHop]);
+
+  const hopByNode = useMemo(() => {
+    const map = new Map<string, Hop>();
+    for (const hop of hops) map.set(hop.nodeId, hop);
+    return map;
+  }, [hops]);
 
   const nodes = useMemo<CircuitNode[]>(
     () =>
@@ -157,7 +214,36 @@ export default function App() {
 
   const selected = graph.nodes.find((node) => node.id === selectedId);
   const selectedHit = selectedId ? severityByNode.get(selectedId) : undefined;
+  const selectedHop = selectedId ? hopByNode.get(selectedId) : undefined;
   const snippet = selected ? MOCK_SNIPPETS[selected.id] : undefined;
+  const evidenceRef = selectedHop?.ref ?? selected?.ref;
+  const evidenceCode = sourceExcerpt ?? snippet?.code ?? "";
+  const mechanism =
+    selectedHop?.mechanism ?? snippet?.mechanism ?? "No cascade evidence for this node yet.";
+
+  useEffect(() => {
+    if (selectedId === null || !live) {
+      setSourceExcerpt(null);
+      return;
+    }
+    const node = graph.nodes.find((candidate) => candidate.id === selectedId);
+    if (!node) return;
+    const ref = hopByNode.get(selectedId)?.ref ?? node.ref;
+    const params = new URLSearchParams({
+      repo: graph.repo.name,
+      file: ref.file,
+      start: String(ref.startLine),
+      end: String(ref.endLine),
+    });
+    let cancelled = false;
+    void fetchJson(`/api/source?${params.toString()}`).then((data) => {
+      if (cancelled) return;
+      setSourceExcerpt(isSourceExcerpt(data) ? data.excerpt : null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId, live, graph, hopByNode]);
 
   const run = useCallback(() => {
     if (maxHop === 0) return;
@@ -189,12 +275,7 @@ export default function App() {
           <span className="hop-meter">
             Hop {activeHop} / {maxHop}
           </span>
-          <button
-            type="button"
-            className="btn btn--primary"
-            onClick={run}
-            disabled={maxHop === 0}
-          >
+          <button type="button" className="btn btn--primary" onClick={run} disabled={maxHop === 0}>
             {playing ? "Tracing" : "Run cascade"}
           </button>
         </div>
@@ -258,7 +339,7 @@ export default function App() {
               <div className="drawer__eyebrow">Evidence</div>
               <h2 className="drawer__title">{selected.name}</h2>
               <div className="drawer__ref">
-                {selected.ref.file}:{selected.ref.startLine}-{selected.ref.endLine}
+                {evidenceRef ? `${evidenceRef.file}:${evidenceRef.startLine}-${evidenceRef.endLine}` : ""}
               </div>
               {selectedHit ? (
                 <span className={`badge badge--${selectedHit.severity}`}>
@@ -267,12 +348,17 @@ export default function App() {
               ) : (
                 <span className="badge">Untriggered</span>
               )}
-              <p className="drawer__mechanism">
-                {snippet?.mechanism ?? "No cascade evidence for this node yet."}
-              </p>
-              <pre className="code">{snippet?.code ?? ""}</pre>
-              <button type="button" className="btn btn--primary btn--block">
-                Copy regression test
+              <p className="drawer__mechanism">{mechanism}</p>
+              <pre className="code">{evidenceCode}</pre>
+              <button
+                type="button"
+                className="btn btn--primary btn--block"
+                disabled={!testCode}
+                onClick={() => {
+                  if (testCode) void navigator.clipboard.writeText(testCode);
+                }}
+              >
+                {testCode ? "Copy regression test" : "No regression test yet"}
               </button>
             </>
           ) : (

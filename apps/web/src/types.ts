@@ -44,6 +44,7 @@ export interface Hop {
   nodeId: string;
   severity: Severity;
   mechanism: string;
+  ref?: Ref;
 }
 
 export interface Snippet {
