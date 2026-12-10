@@ -19,6 +19,7 @@ interface CircuitNodeData extends Record<string, unknown> {
   node: GraphNode;
   severity?: Severity;
   hop?: number;
+  dimmed?: boolean;
 }
 
 type CircuitNode = Node<CircuitNodeData, "circuit">;
@@ -52,9 +53,9 @@ async function fetchFirstGraph(): Promise<GraphView | null> {
 }
 
 function CircuitNodeView({ data }: NodeProps<CircuitNode>) {
-  const { node, severity, hop } = data;
+  const { node, severity, hop, dimmed } = data;
   return (
-    <div className={`node ${severity ? `node--${severity}` : ""}`}>
+    <div className={`node ${severity ? `node--${severity}` : ""} ${dimmed ? "node--dimmed" : ""}`}>
       <Handle type="target" position={Position.Left} className="handle" />
       <div className="node__top">
         <span className="node__dot" />
@@ -126,10 +127,11 @@ export default function App() {
           data: {
             node,
             ...(hit ? { severity: hit.severity, hop: hit.hop } : {}),
+            ...(activeHop > 0 && !hit ? { dimmed: true } : {}),
           },
         };
       }),
-    [graph, severityByNode],
+    [graph, severityByNode, activeHop],
   );
 
   const edges = useMemo<Edge[]>(
@@ -144,11 +146,13 @@ export default function App() {
           source: edge.from,
           target: edge.to,
           animated: active,
-          className: active ? `edge edge--${to?.severity ?? "HARD_CRASH"}` : "edge",
+          className: active
+            ? `edge edge--${to?.severity ?? "HARD_CRASH"}`
+            : `edge ${activeHop > 0 ? "edge--dimmed" : ""}`,
           markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
         };
       }),
-    [graph, severityByNode],
+    [graph, severityByNode, activeHop],
   );
 
   const selected = graph.nodes.find((node) => node.id === selectedId);
