@@ -10,6 +10,8 @@
   "scripts": {
     "map": "tsx packages/cli/src/index.ts map",
     "simulate": "tsx packages/cli/src/index.ts simulate",
+    "web": "npm run dev -w @chaosmap/web",
+    "build:web": "npm run build -w @chaosmap/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run"
   },

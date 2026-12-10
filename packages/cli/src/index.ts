@@ -1,10 +1,32 @@
 #!/usr/bin/env node
 import "dotenv/config";
-import { resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { Command } from "commander";
-import { packRepository } from "@chaosmap/core";
+import {
+  ChaosMapSchema,
+  mapRepository,
+  packRepository,
+  readJsonFile,
+  savantConfigFromEnv,
+  SavantClient,
+  simulateRepository,
+  type PackResult,
+  type SimulationTrigger,
+} from "@chaosmap/core";
 
 const program = new Command();
+
+function printPackSummary(result: PackResult): void {
+  console.log(`repo        ${result.repo}`);
+  console.log(`commit      ${result.commitSha}`);
+  console.log(`files       ${result.files.length}`);
+  console.log(`lines       ${result.totalLines.toLocaleString()}`);
+  console.log(`est tokens  ${result.estTokens.toLocaleString()}`);
+  console.log(`truncated   ${result.truncated}`);
+  console.log(`cached      ${result.cached}`);
+  console.log(`snapshot    ${result.snapshotPath}`);
+}
 
 program
   .name("chaosmap")
@@ -12,7 +34,7 @@ program
   .version("0.0.0");
 
 program
-  .command("map")
+  .command("pack")
   .description("Pack a repository into a line-numbered snapshot for Savant")
   .argument("<repoPath>", "path to the repository")
   .option("--max-tokens <n>", "token budget for the snapshot", (value) => Number.parseInt(value, 10))
@@ -25,15 +47,115 @@ program
       ...(options.out === undefined ? {} : { outDir: options.out }),
       force: options.force,
     });
+    printPackSummary(result);
+  });
 
-    console.log(`repo        ${result.repo}`);
-    console.log(`commit      ${result.commitSha}`);
-    console.log(`files       ${result.files.length}`);
-    console.log(`lines       ${result.totalLines.toLocaleString()}`);
-    console.log(`est tokens  ${result.estTokens.toLocaleString()}`);
-    console.log(`truncated   ${result.truncated}`);
-    console.log(`cached      ${result.cached}`);
-    console.log(`snapshot    ${result.snapshotPath}`);
+program
+  .command("map")
+  .description("Pack a repository and compile its architecture graph with Savant")
+  .argument("<repoPath>", "path to the repository")
+  .option("--max-tokens <n>", "token budget for the snapshot", (value) => Number.parseInt(value, 10))
+  .option("--max-nodes <n>", "maximum graph nodes", (value) => Number.parseInt(value, 10))
+  .option("--max-repairs <n>", "maximum Savant repair attempts", (value) => Number.parseInt(value, 10))
+  .option("--out <dir>", "artifact directory")
+  .option("--force", "ignore the snapshot cache", false)
+  .action(
+    async (
+      repoPath: string,
+      options: { maxTokens?: number; maxNodes?: number; maxRepairs?: number; out?: string; force: boolean },
+    ) => {
+      const client = new SavantClient({
+        ...savantConfigFromEnv(),
+        timeoutMs: 30 * 60_000,
+        maxRetries: 1,
+      });
+      const result = await mapRepository({
+        root: resolve(repoPath),
+        client,
+        ...(options.maxTokens === undefined ? {} : { maxTokens: options.maxTokens }),
+        ...(options.maxNodes === undefined ? {} : { maxNodes: options.maxNodes }),
+        ...(options.maxRepairs === undefined ? {} : { maxRepairAttempts: options.maxRepairs }),
+        ...(options.out === undefined ? {} : { outDir: options.out }),
+        force: options.force,
+        log: (message) => console.log(message),
+      });
+      console.log(`attempts    ${result.attempts}`);
+      console.log(`nodes       ${result.chaosmap.nodes.length}`);
+      console.log(`edges       ${result.chaosmap.edges.length}`);
+      console.log(`usage       ${result.usage.promptTokens} in / ${result.usage.completionTokens} out`);
+      console.log(`graph       ${result.chaosmapPath}`);
+    },
+  );
+
+program
+  .command("simulate")
+  .description("Trace the blast radius of a chaos fault or PR diff")
+  .argument("<repoPath>", "path to the repository")
+  .option("--fault <text>", "chaos fault, for example \"redis-down\"")
+  .option("--diff <file>", "path to a git diff or patch file")
+  .option("--graph <file>", "path to chaosmap.json")
+  .option("--max-repairs <n>", "maximum Savant repair attempts", (value) => Number.parseInt(value, 10))
+  .option("--out <dir>", "artifact directory")
+  .action(
+    async (
+      repoPath: string,
+      options: { fault?: string; diff?: string; graph?: string; maxRepairs?: number; out?: string },
+    ) => {
+      const root = resolve(repoPath);
+      const outDir = options.out ?? join(root, ".chaosmap");
+      const graphPath = options.graph ?? join(outDir, "chaosmap.json");
+      const chaosmap = ChaosMapSchema.parse(await readJsonFile(graphPath));
+
+      let trigger: SimulationTrigger;
+      if (options.fault !== undefined) {
+        trigger = { kind: "fault", input: options.fault };
+      } else if (options.diff !== undefined) {
+        trigger = { kind: "diff", input: await readFile(resolve(options.diff), "utf8") };
+      } else {
+        throw new Error("Provide exactly one of --fault <text> or --diff <file>");
+      }
+
+      const client = new SavantClient({
+        ...savantConfigFromEnv(),
+        timeoutMs: 30 * 60_000,
+        maxRetries: 1,
+      });
+      const result = await simulateRepository({
+        root,
+        client,
+        chaosmap,
+        trigger,
+        outDir,
+        ...(options.maxRepairs === undefined ? {} : { maxRepairAttempts: options.maxRepairs }),
+        log: (message) => console.log(message),
+      });
+
+      for (const hop of result.simulation.hops) {
+        console.log(`hop ${hop.hop}  ${hop.severity.padEnd(17)} ${hop.nodeId}`);
+        console.log(`        ${hop.ref.file}:${hop.ref.startLine}-${hop.ref.endLine}`);
+        console.log(`        ${hop.mechanism}`);
+      }
+      console.log(
+        `test        ${result.simulation.regressionTest?.filename ?? "none"}`,
+      );
+      console.log(`attempts    ${result.attempts}`);
+      console.log(`usage       ${result.usage.promptTokens} in / ${result.usage.completionTokens} out`);
+      console.log(`simulation  ${result.simulationPath}`);
+    },
+  );
+
+program
+  .command("doctor")
+  .description("Check Savant API connectivity with a tiny request")
+  .action(async () => {
+    const client = new SavantClient({ ...savantConfigFromEnv(), timeoutMs: 60_000, maxRetries: 0 });
+    const response = await client.complete(
+      [{ role: "user", content: "Reply with exactly: CHAOSMAP_OK" }],
+      { maxTokens: 512 },
+    );
+    console.log(`model    ${response.model}`);
+    console.log(`content  ${response.content.trim()}`);
+    console.log(`usage    ${response.usage.promptTokens} in / ${response.usage.completionTokens} out`);
   });
 
 program.parseAsync(process.argv).catch((error: unknown) => {

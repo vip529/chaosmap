@@ -35,6 +35,12 @@ export interface CompletionOptions {
   signal?: AbortSignal;
 }
 
+const UsageSchema = z.object({
+  prompt_tokens: z.number(),
+  completion_tokens: z.number(),
+  total_tokens: z.number(),
+});
+
 const ApiResponseSchema = z.object({
   model: z.string(),
   choices: z
@@ -46,13 +52,23 @@ const ApiResponseSchema = z.object({
       }),
     )
     .min(1),
-  usage: z
-    .object({
-      prompt_tokens: z.number(),
-      completion_tokens: z.number(),
-      total_tokens: z.number(),
-    })
+  usage: UsageSchema.optional(),
+});
+
+const StreamChunkSchema = z.object({
+  model: z.string().optional(),
+  choices: z
+    .array(
+      z.object({
+        delta: z
+          .object({
+            content: z.string().nullable().optional(),
+          })
+          .optional(),
+      }),
+    )
     .optional(),
+  usage: UsageSchema.optional(),
 });
 
 class RetryableError extends Error {}
@@ -69,10 +85,18 @@ export function savantConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Savan
   };
 }
 
-function stripCodeFences(text: string): string {
+export function stripCodeFences(text: string): string {
   const trimmed = text.trim();
   const match = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
   return match?.[1] ?? trimmed;
+}
+
+function toUsage(raw: z.infer<typeof UsageSchema> | undefined): SavantUsage {
+  return {
+    promptTokens: raw?.prompt_tokens ?? 0,
+    completionTokens: raw?.completion_tokens ?? 0,
+    totalTokens: raw?.total_tokens ?? 0,
+  };
 }
 
 export class SavantClient {
@@ -94,51 +118,99 @@ export class SavantClient {
     const body = {
       model: this.model,
       messages,
-      temperature: options.temperature ?? 0,
+      temperature: options.temperature ?? 1,
+      stream: true,
       ...(options.maxTokens === undefined ? {} : { max_tokens: options.maxTokens }),
     };
 
     let lastError: unknown;
     for (let attempt = 0; attempt <= this.maxRetries; attempt += 1) {
       try {
-        const response = await fetch(`${this.baseUrl}/chat/completions`, {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            authorization: `Bearer ${this.apiKey}`,
-          },
-          body: JSON.stringify(body),
-          signal: options.signal ?? AbortSignal.timeout(this.timeoutMs),
-        });
-
-        if (response.status === 429 || response.status >= 500) {
-          throw new RetryableError(`Savant API error ${response.status}: ${await response.text()}`);
-        }
-        if (!response.ok) {
-          throw new Error(`Savant API error ${response.status}: ${await response.text()}`);
-        }
-
-        const parsed = ApiResponseSchema.parse(await response.json());
-        const first = parsed.choices[0];
-        return {
-          content: first?.message.content ?? "",
-          model: parsed.model,
-          usage: {
-            promptTokens: parsed.usage?.prompt_tokens ?? 0,
-            completionTokens: parsed.usage?.completion_tokens ?? 0,
-            totalTokens: parsed.usage?.total_tokens ?? 0,
-          },
-        };
+        return await this.request(body, options);
       } catch (error) {
         lastError = error;
-        const retryable = error instanceof RetryableError || !(error instanceof Error);
+        const retryable = error instanceof RetryableError || error instanceof TypeError;
         if (!retryable || attempt === this.maxRetries) {
-          throw error;
+          throw error instanceof Error && error.cause
+            ? new Error(`${error.message} (${String(error.cause)})`)
+            : error;
         }
-        await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt));
+        await new Promise((resolve) => setTimeout(resolve, 1500 * 2 ** attempt));
       }
     }
     throw lastError;
+  }
+
+  private async request(body: object, options: CompletionOptions): Promise<SavantResponse> {
+    const response = await fetch(`${this.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${this.apiKey}`,
+      },
+      body: JSON.stringify(body),
+      signal: options.signal ?? AbortSignal.timeout(this.timeoutMs),
+    });
+
+    if (response.status === 429 || response.status >= 500) {
+      throw new RetryableError(`Savant API error ${response.status}: ${await response.text()}`);
+    }
+    if (!response.ok) {
+      throw new Error(`Savant API error ${response.status}: ${await response.text()}`);
+    }
+
+    const contentType = response.headers.get("content-type") ?? "";
+    if (contentType.includes("text/event-stream") && response.body) {
+      return this.readStream(response.body);
+    }
+
+    const parsed = ApiResponseSchema.parse(await response.json());
+    return {
+      content: parsed.choices[0]?.message.content ?? "",
+      model: parsed.model,
+      usage: toUsage(parsed.usage),
+    };
+  }
+
+  private async readStream(body: ReadableStream<Uint8Array>): Promise<SavantResponse> {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let content = "";
+    let model = this.model;
+    let usage: SavantUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let index = buffer.indexOf("\n");
+        while (index !== -1) {
+          const line = buffer.slice(0, index).trim();
+          buffer = buffer.slice(index + 1);
+          index = buffer.indexOf("\n");
+          if (!line.startsWith("data:")) continue;
+          const data = line.slice(5).trim();
+          if (data === "" || data === "[DONE]") continue;
+          let json: unknown;
+          try {
+            json = JSON.parse(data);
+          } catch {
+            continue;
+          }
+          const chunk = StreamChunkSchema.safeParse(json);
+          if (!chunk.success) continue;
+          content += chunk.data.choices?.[0]?.delta?.content ?? "";
+          if (chunk.data.model) model = chunk.data.model;
+          if (chunk.data.usage) usage = toUsage(chunk.data.usage);
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    return { content, model, usage };
   }
 
   async completeJson<T>(
