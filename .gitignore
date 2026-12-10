@@ -3,6 +3,7 @@
 !.env.example
 .chaosmap/
 fixtures/repos/
+demo/
 node_modules/
 dist/
 coverage/

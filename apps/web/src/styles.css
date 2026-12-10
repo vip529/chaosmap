@@ -502,3 +502,140 @@ button {
   white-space: pre-wrap;
   overflow-x: auto;
 }
+
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.segmented__item {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  padding: 5px 11px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.segmented__item--active {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+
+.bench {
+  flex: 1;
+  padding: 28px 34px;
+  overflow-y: auto;
+}
+
+.bench__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 22px;
+}
+
+.bench__eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.bench__title {
+  font-family: var(--serif);
+  font-size: 26px;
+  font-weight: 500;
+  margin: 6px 0 0;
+}
+
+.bench__stats {
+  display: flex;
+  gap: 30px;
+}
+
+.bench__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bench__stat strong {
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--gold);
+}
+
+.bench__stat span {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.bench__card {
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  padding: 18px 20px;
+  background: var(--panel);
+  margin-bottom: 16px;
+}
+
+.bench__probe {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.bench__meta {
+  font-size: 10.5px;
+  color: var(--muted);
+  margin: 4px 0 14px;
+}
+
+.bench__table {
+  display: flex;
+  flex-direction: column;
+}
+
+.bench__tr {
+  display: grid;
+  grid-template-columns: 52px 1fr 110px 110px;
+  align-items: center;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+}
+
+.bench__tr--head {
+  border-top: none;
+  color: var(--muted);
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.bench__hop {
+  font-family: var(--mono);
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.bench__ok {
+  color: var(--degrade);
+}
+
+.bench__miss {
+  color: var(--crash);
+}
+
+.bench__empty {
+  color: var(--muted);
+  padding: 24px 0;
+}

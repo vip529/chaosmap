@@ -59,7 +59,8 @@ function artifactApi(): Plugin {
         }
         const name = url.pathname.slice("/api/artifacts/".length);
         const repo = url.searchParams.get("repo") ?? "";
-        if (!/^[\w.-]+$/.test(repo) || (name !== "chaosmap" && name !== "simulation")) {
+        const artifacts = new Set(["chaosmap", "simulation", "benchmark"]);
+        if (!/^[\w.-]+$/.test(repo) || !artifacts.has(name)) {
           sendJson(res, 400, { error: "invalid artifact request" });
           return;
         }

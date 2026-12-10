@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "ignore": "^7.0.17",
+    "minisearch": "^7.2.0",
     "zod": "^4.6.7"
   }
 }

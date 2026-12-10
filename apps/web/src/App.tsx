@@ -13,7 +13,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { layoutGraph } from "./layout";
 import { FAULTS, MOCK_CASCADE, MOCK_GRAPH, MOCK_SNIPPETS } from "./mock";
-import type { GraphNode, GraphView, Hop, Severity } from "./types";
+import type { BenchResult, GraphNode, GraphView, Hop, Severity } from "./types";
 
 interface CircuitNodeData extends Record<string, unknown> {
   node: GraphNode;
@@ -76,10 +76,18 @@ async function fetchJson(path: string): Promise<unknown> {
   }
 }
 
+function parseBench(value: unknown): BenchResult | null {
+  if (typeof value !== "object" || value === null) return null;
+  const candidate = value as { rows?: unknown; summary?: unknown };
+  if (!Array.isArray(candidate.rows) || typeof candidate.summary !== "object") return null;
+  return value as BenchResult;
+}
+
 interface LiveArtifacts {
   graph: GraphView;
   hops: Hop[];
   testCode: string | null;
+  bench: BenchResult | null;
 }
 
 async function fetchLiveArtifacts(): Promise<LiveArtifacts | null> {
@@ -87,7 +95,13 @@ async function fetchLiveArtifacts(): Promise<LiveArtifacts | null> {
     const graph = await fetchJson(`/api/artifacts/chaosmap?repo=${repo}`);
     if (!isGraphView(graph)) continue;
     const simulation = parseSimulation(await fetchJson(`/api/artifacts/simulation?repo=${repo}`));
-    return { graph, hops: simulation?.hops ?? [], testCode: simulation?.testCode ?? null };
+    const bench = parseBench(await fetchJson(`/api/artifacts/benchmark?repo=${repo}`));
+    return {
+      graph,
+      hops: simulation?.hops ?? [],
+      testCode: simulation?.testCode ?? null,
+      bench,
+    };
   }
   return null;
 }
@@ -129,6 +143,8 @@ export default function App() {
   const [graph, setGraph] = useState<GraphView>(MOCK_GRAPH);
   const [hops, setHops] = useState<Hop[]>(MOCK_CASCADE);
   const [testCode, setTestCode] = useState<string | null>(null);
+  const [bench, setBench] = useState<BenchResult | null>(null);
+  const [view, setView] = useState<"board" | "rag">("board");
   const [live, setLive] = useState(false);
   const [sourceExcerpt, setSourceExcerpt] = useState<string | null>(null);
 
@@ -139,6 +155,7 @@ export default function App() {
       setGraph(data.graph);
       setHops(data.hops);
       setTestCode(data.testCode);
+      setBench(data.bench);
       setLive(true);
     });
     return () => {
@@ -170,6 +187,12 @@ export default function App() {
   const hopByNode = useMemo(() => {
     const map = new Map<string, Hop>();
     for (const hop of hops) map.set(hop.nodeId, hop);
+    return map;
+  }, [hops]);
+
+  const hopByNumber = useMemo(() => {
+    const map = new Map<number, Hop>();
+    for (const hop of hops) map.set(hop.hop, hop);
     return map;
   }, [hops]);
 
@@ -268,6 +291,22 @@ export default function App() {
           <span>@ {graph.repo.commitSha.slice(0, 7)}</span>
         </div>
         {live ? <div className="live-pill">live artifact</div> : null}
+        <div className="segmented">
+          <button
+            type="button"
+            className={`segmented__item ${view === "board" ? "segmented__item--active" : ""}`}
+            onClick={() => setView("board")}
+          >
+            Board
+          </button>
+          <button
+            type="button"
+            className={`segmented__item ${view === "rag" ? "segmented__item--active" : ""}`}
+            onClick={() => setView("rag")}
+          >
+            RAG vs 4M
+          </button>
+        </div>
         <div className="controls">
           <button type="button" className="btn btn--ghost" onClick={reset}>
             Reset
@@ -312,25 +351,89 @@ export default function App() {
         </aside>
 
         <main className="board">
-          <div className="lanes">
-            <span>Client / UI</span>
-            <span>API and middleware</span>
-            <span>Workers and queues</span>
-            <span>Data and external</span>
-          </div>
-          <div className="canvas">
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              nodeTypes={nodeTypes}
-              fitView
-              proOptions={{ hideAttribution: true }}
-              onNodeClick={(_, node) => setSelectedId(node.id)}
-              onPaneClick={() => setSelectedId(null)}
-            >
-              <Background variant={BackgroundVariant.Dots} gap={26} size={1} color="#232327" />
-            </ReactFlow>
-          </div>
+          {view === "board" ? (
+            <>
+              <div className="lanes">
+                <span>Client / UI</span>
+                <span>API and middleware</span>
+                <span>Workers and queues</span>
+                <span>Data and external</span>
+              </div>
+              <div className="canvas">
+                <ReactFlow
+                  nodes={nodes}
+                  edges={edges}
+                  nodeTypes={nodeTypes}
+                  fitView
+                  onNodeClick={(_, node) => setSelectedId(node.id)}
+                  onPaneClick={() => setSelectedId(null)}
+                >
+                  <Background variant={BackgroundVariant.Dots} gap={26} size={1} color="#232327" />
+                </ReactFlow>
+              </div>
+            </>
+          ) : (
+            <section className="bench">
+              <div className="bench__head">
+                <div>
+                  <div className="bench__eyebrow">Retrieval comparison</div>
+                  <h2 className="bench__title">BM25 RAG vs Savant 4M</h2>
+                </div>
+                {bench ? (
+                  <div className="bench__stats">
+                    <div className="bench__stat">
+                      <strong>{(bench.summary.avgDownstreamRecall * 100).toFixed(0)}%</strong>
+                      <span>RAG downstream recall</span>
+                    </div>
+                    <div className="bench__stat">
+                      <strong>100%</strong>
+                      <span>Savant downstream recall</span>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              {bench ? (
+                bench.rows.map((row) => (
+                  <div key={row.probe} className="bench__card">
+                    <div className="bench__probe">{row.probe}</div>
+                    <div className="bench__meta">
+                      top {bench.topK} chunks retrieved, {row.retrievedFiles.length} files
+                    </div>
+                    <div className="bench__table">
+                      <div className="bench__tr bench__tr--head">
+                        <span>Hop</span>
+                        <span>Node</span>
+                        <span>Savant 4M</span>
+                        <span>BM25 RAG</span>
+                      </div>
+                      {Array.from({ length: row.totalHops }, (_, index) => index + 1).map((n) => {
+                        const hop = hopByNumber.get(n);
+                        const node = hop
+                          ? graph.nodes.find((candidate) => candidate.id === hop.nodeId)
+                          : undefined;
+                        const ragHit = row.ragCoveredHops.includes(n);
+                        return (
+                          <div key={n} className="bench__tr">
+                            <span className="bench__hop">H{n}</span>
+                            <span className="bench__node">{node?.name ?? hop?.nodeId ?? "unknown"}</span>
+                            <span className="bench__ok">caught</span>
+                            <span className={ragHit ? "bench__ok" : "bench__miss"}>
+                              {ragHit ? "caught" : "missed"}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="bench__empty">
+                  No benchmark artifact yet. Run `chaosmap bench` against a simulation.
+                </div>
+              )}
+            </section>
+          )}
         </main>
 
         <aside className={`drawer ${selected ? "drawer--open" : ""}`}>

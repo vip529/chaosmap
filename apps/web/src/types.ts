@@ -51,3 +51,27 @@ export interface Snippet {
   mechanism: string;
   code: string;
 }
+
+export interface BenchRow {
+  probe: string;
+  trigger: string;
+  totalHops: number;
+  ragCoveredHops: number[];
+  missedHops: number[];
+  hop1Covered: boolean;
+  downstreamRecall: number;
+  savantRecall: number;
+  retrievedFiles: string[];
+}
+
+export interface BenchResult {
+  repo: string;
+  commitSha: string;
+  topK: number;
+  rows: BenchRow[];
+  summary: {
+    probes: number;
+    hop1Recall: number;
+    avgDownstreamRecall: number;
+  };
+}

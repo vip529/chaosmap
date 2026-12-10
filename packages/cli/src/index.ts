@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 import "dotenv/config";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Command } from "commander";
 import {
   ChaosMapSchema,
   mapRepository,
   packRepository,
+  probeFromSimulation,
   readJsonFile,
+  runBench,
   savantConfigFromEnv,
   SavantClient,
   simulateRepository,
@@ -143,6 +145,49 @@ program
       console.log(`attempts    ${result.attempts}`);
       console.log(`usage       ${result.usage.promptTokens} in / ${result.usage.completionTokens} out`);
       console.log(`simulation  ${result.simulationPath}`);
+    },
+  );
+
+program
+  .command("bench")
+  .description("Compare local BM25 retrieval against Savant's full-context cascade")
+  .argument("<repoPath>", "path to the repository")
+  .option("--simulation <file>", "path to simulation.json")
+  .option("--graph <file>", "path to chaosmap.json")
+  .option("--top-k <n>", "RAG chunks to retrieve", (value) => Number.parseInt(value, 10))
+  .option("--out <dir>", "artifact directory")
+  .action(
+    async (
+      repoPath: string,
+      options: { simulation?: string; graph?: string; topK?: number; out?: string },
+    ) => {
+      const root = resolve(repoPath);
+      const outDir = options.out ?? join(root, ".chaosmap");
+      const graphPath = options.graph ?? join(outDir, "chaosmap.json");
+      const simulationPath = options.simulation ?? join(outDir, "simulation.json");
+      const chaosmap = ChaosMapSchema.parse(await readJsonFile(graphPath));
+      const simulation = SimulationResultSchema.parse(await readJsonFile(simulationPath));
+      const snapshot = await readFile(
+        join(outDir, "packed", `${chaosmap.repo.commitSha}.txt`),
+        "utf8",
+      );
+      const result = runBench({
+        chaosmap,
+        snapshot,
+        probes: [probeFromSimulation(simulation)],
+        ...(options.topK === undefined ? {} : { topK: options.topK }),
+      });
+      const benchmarkPath = join(outDir, "benchmark.json");
+      await writeFile(benchmarkPath, JSON.stringify(result, null, 2));
+      for (const row of result.rows) {
+        console.log(`probe       ${row.probe}`);
+        console.log(`savant      ${row.totalHops}/${row.totalHops} hops`);
+        console.log(
+          `rag         ${row.ragCoveredHops.length}/${row.totalHops} hops (missed: ${row.missedHops.join(", ") || "none"})`,
+        );
+        console.log(`downstream  ${(row.downstreamRecall * 100).toFixed(0)}% recall`);
+      }
+      console.log(`benchmark   ${benchmarkPath}`);
     },
   );
 
