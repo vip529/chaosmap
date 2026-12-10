@@ -47,12 +47,17 @@ export async function verifyRefList(root: string, entries: RefEntry[]): Promise<
       continue;
     }
     if (ref.symbol) {
+      const symbol = ref.symbol;
       const slice = lines.slice(ref.startLine - 1, ref.endLine).join("\n");
-      if (!slice.includes(ref.symbol)) {
+      if (!slice.includes(symbol)) {
+        const foundAt = lines.findIndex((line) => line.includes(symbol));
         issues.push({
           id: entry.id,
           kind: entry.kind,
-          message: `symbol "${ref.symbol}" not found in ${ref.file}:${ref.startLine}-${ref.endLine}`,
+          message:
+            foundAt >= 0
+              ? `symbol "${symbol}" is at line ${foundAt + 1}, not inside ${ref.file}:${ref.startLine}-${ref.endLine}`
+              : `symbol "${symbol}" does not appear anywhere in ${ref.file}`,
         });
       }
     }

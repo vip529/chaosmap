@@ -11,6 +11,8 @@ import {
   savantConfigFromEnv,
   SavantClient,
   simulateRepository,
+  SimulationResultSchema,
+  verifyRegressionTest,
   type PackResult,
   type SimulationTrigger,
 } from "@chaosmap/core";
@@ -141,6 +143,42 @@ program
       console.log(`attempts    ${result.attempts}`);
       console.log(`usage       ${result.usage.promptTokens} in / ${result.usage.completionTokens} out`);
       console.log(`simulation  ${result.simulationPath}`);
+    },
+  );
+
+program
+  .command("verify")
+  .description("Execute the regression test from a simulation and classify the result")
+  .argument("<repoPath>", "path to the repository")
+  .option("--simulation <file>", "path to simulation.json")
+  .option("--max-repairs <n>", "maximum Savant repair attempts", (value) => Number.parseInt(value, 10))
+  .option("--timeout <ms>", "test process timeout in milliseconds", (value) => Number.parseInt(value, 10))
+  .action(
+    async (
+      repoPath: string,
+      options: { simulation?: string; maxRepairs?: number; timeout?: number },
+    ) => {
+      const root = resolve(repoPath);
+      const simulationPath = options.simulation ?? join(root, ".chaosmap", "simulation.json");
+      const simulation = SimulationResultSchema.parse(await readJsonFile(simulationPath));
+      const client = new SavantClient({
+        ...savantConfigFromEnv(),
+        timeoutMs: 10 * 60_000,
+        maxRetries: 1,
+      });
+      const result = await verifyRegressionTest({
+        root,
+        simulation,
+        client,
+        ...(options.maxRepairs === undefined ? {} : { maxRepairs: options.maxRepairs }),
+        ...(options.timeout === undefined ? {} : { timeoutMs: options.timeout }),
+        log: (message) => console.log(message),
+      });
+      console.log(`status      ${result.status}`);
+      console.log(`attempts    ${result.attempts}`);
+      console.log(`test        ${result.filename}`);
+      console.log("output");
+      console.log(result.output.slice(0, 4000));
     },
   );
 
