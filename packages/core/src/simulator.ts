@@ -96,6 +96,11 @@ Return ONLY JSON:
 }
 No prose, no markdown fences.
 
+OUTPUT CONTRACT
+{"hops":[{"hop":1,"nodeId":"webhook:stripe","severity":"SILENT_CORRUPTION","mechanism":"Duplicate event is processed twice because there is no idempotency key.","ref":{"file":"apps/web/app/api/webhooks/stripe/route.ts","startLine":14,"endLine":22}}],"regressionTest":{"filename":"stripe.chaosmap.test.ts","framework":"vitest","code":"import { describe, it, expect } from 'vitest';","targetRef":{"file":"apps/web/app/api/webhooks/stripe/route.ts","startLine":14,"endLine":22}}}
+
+Every "ref" and "targetRef" is an OBJECT with "file" (string), "startLine" (number) and "endLine" (number). Never use "lines", never use a string as a ref, never use "L16-L16" notation.
+
 REPOSITORY
 ${pack.text}`;
 
@@ -156,7 +161,11 @@ export async function simulateRepository(options: SimulateOptions): Promise<Simu
         `output is not valid JSON for the simulation schema: ${error instanceof Error ? error.message : String(error)}`,
       ];
       log(`attempt ${attempt} rejected: invalid JSON (raw saved to ${rawPath})`);
-      messages = [...baseMessages, { role: "user", content: buildRepairMessage(lastIssues) }];
+      messages = [
+        ...baseMessages,
+        { role: "assistant", content: response.content.slice(0, 100_000) },
+        { role: "user", content: buildRepairMessage(lastIssues) },
+      ];
       continue;
     }
 
@@ -185,7 +194,11 @@ export async function simulateRepository(options: SimulateOptions): Promise<Simu
     if (issues.length > 0) {
       lastIssues = issues;
       log(`attempt ${attempt} rejected: ${issues.length} issues`);
-      messages = [...baseMessages, { role: "user", content: buildRepairMessage(lastIssues) }];
+      messages = [
+        ...baseMessages,
+        { role: "assistant", content: response.content.slice(0, 100_000) },
+        { role: "user", content: buildRepairMessage(lastIssues) },
+      ];
       continue;
     }
 

@@ -63,6 +63,16 @@ RULES
 6. Allowed edge kinds: http, calls, reads, writes, queries, publishes, consumes, emits, guards, webhook_in, webhook_out.
 7. Return ONLY a JSON object: {"nodes": [...], "edges": [...]}. No prose, no markdown fences.
 
+OUTPUT CONTRACT
+{"nodes":[{"id":"api:POST /api/links","type":"api_route","name":"Create link","ref":{"file":"apps/web/app/api/links/route.ts","startLine":21,"endLine":88,"symbol":"POST"}}],"edges":[{"id":"e1","from":"api:POST /api/links","to":"table:Link","kind":"writes","ref":{"file":"apps/web/app/api/links/route.ts","startLine":61,"endLine":74}}]}
+
+Every "ref" is an OBJECT with exactly:
+- "file": string, a path from the snapshot
+- "startLine": number
+- "endLine": number
+- "symbol": optional string that appears inside that line range
+Never use "lines", never use a string as a ref, never use "L16-L16" notation.
+
 REPOSITORY
 ${pack.text}`;
 
@@ -81,6 +91,18 @@ PROBLEMS
 ${shown.map((issue) => `- ${issue}`).join("\n")}${extra}
 
 Keep valid entries unchanged, correct or remove invalid ones, and do not invent files or line numbers. Return only JSON.`;
+}
+
+function repairMessages(
+  baseMessages: ChatMessage[],
+  previous: string,
+  issues: string[],
+): ChatMessage[] {
+  return [
+    ...baseMessages,
+    { role: "assistant", content: previous.slice(0, 100_000) },
+    { role: "user", content: buildRepairMessage(issues) },
+  ];
 }
 
 export async function mapRepository(options: MapOptions): Promise<MapResult> {
@@ -123,7 +145,7 @@ export async function mapRepository(options: MapOptions): Promise<MapResult> {
         `output is not valid JSON for the graph schema: ${error instanceof Error ? error.message : String(error)}`,
       ];
       log(`attempt ${attempt} rejected: invalid JSON (raw saved to ${rawPath})`);
-      messages = [...baseMessages, { role: "user", content: buildRepairMessage(lastIssues) }];
+      messages = repairMessages(baseMessages, response.content, lastIssues);
       continue;
     }
 
@@ -131,7 +153,7 @@ export async function mapRepository(options: MapOptions): Promise<MapResult> {
     if (issues.length > 0) {
       lastIssues = issues.map((issue) => `${issue.kind} ${issue.id}: ${issue.message}`);
       log(`attempt ${attempt} rejected: ${issues.length} citation issues`);
-      messages = [...baseMessages, { role: "user", content: buildRepairMessage(lastIssues) }];
+      messages = repairMessages(baseMessages, response.content, lastIssues);
       continue;
     }
 
