@@ -737,7 +737,7 @@ function AddRepo({
   return (
     <div className="compare-backdrop" onClick={onClose}>
       <form
-        className="compare"
+        className="compare add-repo"
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-title"
@@ -772,9 +772,14 @@ function AddRepo({
         />
         {error ? <p className="own__error">{error}</p> : null}
         {!live ? <p className="own__error">Add SUBQ_API_KEY to .env first.</p> : null}
-        <button type="submit" className="action" disabled={!live || sending || source.trim().length < 3}>
-          {sending ? "Starting" : "Map repository"}
-        </button>
+        <div className="add-repo__actions">
+          <button type="button" className="quiet-btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="action" disabled={!live || sending || source.trim().length < 3}>
+            {sending ? "Starting" : "Map repository"}
+          </button>
+        </div>
       </form>
     </div>
   );
