@@ -22,6 +22,13 @@ export interface PositionedNode {
   position: { x: number; y: number };
 }
 
+export function layoutPath(count: number): Array<{ x: number; y: number }> {
+  return Array.from({ length: count }, (_, index) => ({
+    x: (index % 2) * 320,
+    y: Math.floor(index / 2) * 132,
+  }));
+}
+
 export function layoutGraph(graph: { nodes: GraphNode[] }): PositionedNode[] {
   const counts = [0, 0, 0, 0];
   return graph.nodes.map((node) => {

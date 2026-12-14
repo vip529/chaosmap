@@ -6,13 +6,15 @@ import {
   MarkerType,
   Position,
   ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
   type Edge,
   type Node,
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { FAULTS } from "./faults";
-import { layoutGraph } from "./layout";
+import { layoutGraph, layoutPath } from "./layout";
 import {
   REPLAY_BENCH,
   REPLAY_EVIDENCE,
@@ -21,20 +23,69 @@ import {
   REPLAY_MANIFEST,
   REPLAY_TEST_CODE,
 } from "./replay";
-import type { BenchResult, GraphNode, GraphView, Hop, Severity } from "./types";
+import type {
+  BenchResult,
+  BenchScenarioView,
+  GraphNode,
+  GraphView,
+  Hop,
+  NodeType,
+  Severity,
+} from "./types";
 
 interface CircuitNodeData extends Record<string, unknown> {
   node: GraphNode;
   severity?: Severity;
-  hop?: number;
+  step?: number;
   dimmed?: boolean;
+  selected?: boolean;
 }
 
 type CircuitNode = Node<CircuitNodeData, "circuit">;
+type StepNode = Node<CircuitNodeData, "step">;
 type Origin = "replay" | "live";
 
-const SEVERITIES: Severity[] = ["HARD_CRASH", "SILENT_CORRUPTION", "GRACEFUL_DEGRADE"];
 const LIVE_REPOS = ["dub", "dub-smoke"];
+
+const SEVERITY_WORD: Record<Severity, string> = {
+  HARD_CRASH: "Stops working",
+  SILENT_CORRUPTION: "Data can be wrong",
+  GRACEFUL_DEGRADE: "Slower, still serving",
+};
+
+const SEVERITY_MARK: Record<Severity, string> = {
+  HARD_CRASH: "×",
+  SILENT_CORRUPTION: "!",
+  GRACEFUL_DEGRADE: "≈",
+};
+
+const TYPE_WORD: Record<NodeType, string> = {
+  client: "Browser",
+  api_route: "Endpoint",
+  middleware: "Request layer",
+  auth_guard: "Sign-in check",
+  worker: "Background job",
+  queue: "Queue",
+  database: "Database",
+  table: "Data table",
+  cache: "Cache",
+  webhook: "Webhook",
+  external_service: "Outside service",
+};
+
+const CONSEQUENCES = [
+  "A retried delivery becomes a second message.",
+  "The callback treats it as a brand new event.",
+  "A failed delivery could count twice.",
+  "The same event is written to the log twice.",
+  "Enough false failures can switch off a workspace's webhooks.",
+  "Click events stop being queued.",
+  "Queued clicks are dropped before delivery.",
+];
+
+function consequence(hop: Hop): string {
+  return CONSEQUENCES[hop.hop - 1] ?? hop.mechanism;
+}
 
 function isGraphView(value: unknown): value is GraphView {
   if (typeof value !== "object" || value === null) return false;
@@ -127,15 +178,57 @@ function formatPercent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
-function CircuitNodeView({ data }: NodeProps<CircuitNode>) {
-  const { node, severity, hop, dimmed } = data;
+function useIsPhone(): boolean {
+  const [phone, setPhone] = useState(() => window.matchMedia("(max-width: 760px)").matches);
+  useEffect(() => {
+    const mql = window.matchMedia("(max-width: 760px)");
+    const onChange = () => setPhone(mql.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+  return phone;
+}
+
+function Outcome({ severity }: { severity: Severity }) {
   return (
-    <div className={`node ${severity ? `node--${severity}` : ""} ${dimmed ? "node--dimmed" : ""}`}>
+    <span className={`outcome outcome--${severity}`}>
+      <span className="outcome__mark" aria-hidden="true">
+        {SEVERITY_MARK[severity]}
+      </span>
+      {SEVERITY_WORD[severity]}
+    </span>
+  );
+}
+
+function StepNodeView({ data }: NodeProps<StepNode>) {
+  const { node, severity, step, dimmed, selected } = data;
+  return (
+    <div
+      className={`step-node ${severity ? `step-node--${severity}` : ""} ${
+        dimmed ? "step-node--quiet" : ""
+      } ${selected ? "step-node--selected" : ""}`}
+    >
+      <Handle type="target" position={Position.Top} className="handle" />
+      <div className="step-node__head">
+        <span className="step-node__index">Step {step}</span>
+        <span className="step-node__type">{TYPE_WORD[node.type]}</span>
+      </div>
+      <div className="step-node__name">{node.name}</div>
+      {severity ? <Outcome severity={severity} /> : null}
+      <Handle type="source" position={Position.Bottom} className="handle" />
+    </div>
+  );
+}
+
+function CircuitNodeView({ data }: NodeProps<CircuitNode>) {
+  const { node, severity, step, dimmed } = data;
+  return (
+    <div className={`node ${dimmed ? "node--dimmed" : ""} ${severity ? `node--${severity}` : ""}`}>
       <Handle type="target" position={Position.Left} className="handle" />
       <div className="node__top">
         <span className="node__dot" />
-        <span className="node__type">{node.type.replace(/_/g, " ")}</span>
-        {hop ? <span className="node__hop">H{hop}</span> : null}
+        <span className="node__type">{TYPE_WORD[node.type]}</span>
+        {step ? <span className="node__hop">{step}</span> : null}
       </div>
       <div className="node__name">{node.name}</div>
       <div className="node__ref">
@@ -146,12 +239,347 @@ function CircuitNodeView({ data }: NodeProps<CircuitNode>) {
   );
 }
 
-const nodeTypes = { circuit: CircuitNodeView };
+const pathNodeTypes = { step: StepNodeView };
+const circuitNodeTypes = { circuit: CircuitNodeView };
+
+function PathBoard({
+  hops,
+  graph,
+  activeStep,
+  selectedStep,
+  playing,
+  onSelect,
+}: {
+  hops: Hop[];
+  graph: GraphView;
+  activeStep: number;
+  selectedStep: number | null;
+  playing: boolean;
+  onSelect: (step: number) => void;
+}) {
+  const { setCenter, getZoom, getNode } = useReactFlow();
+
+  const nodes = useMemo<StepNode[]>(() => {
+    const positions = layoutPath(hops.length);
+    return hops.map((hop, index) => {
+      const node = graph.nodes.find((candidate) => candidate.id === hop.nodeId);
+      const reached = activeStep === 0 || hop.hop <= activeStep;
+      return {
+        id: `step-${hop.hop}`,
+        type: "step",
+        position: positions[index] ?? { x: 0, y: index * 136 },
+        data: {
+          node:
+            node ??
+            ({
+              id: hop.nodeId,
+              type: "api_route",
+              name: hop.nodeId,
+              ref: hop.ref ?? { file: "", startLine: 1, endLine: 1 },
+            } satisfies GraphNode),
+          severity: hop.severity,
+          step: hop.hop,
+          ...(reached ? {} : { dimmed: true }),
+          ...(selectedStep === hop.hop ? { selected: true } : {}),
+        },
+      };
+    });
+  }, [hops, graph, activeStep, selectedStep]);
+
+  const edges = useMemo<Edge[]>(
+    () =>
+      hops.slice(0, -1).map((hop, index) => {
+        const next = hops[index + 1];
+        const reached = activeStep === 0 || hop.hop < activeStep;
+        return {
+          id: `edge-${hop.hop}-${next?.hop ?? index + 2}`,
+          source: `step-${hop.hop}`,
+          target: `step-${next?.hop ?? index + 2}`,
+          type: "smoothstep",
+          animated: reached && playing,
+          className: reached ? "edge edge--path" : "edge edge--quiet",
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color: reached ? "#86dcc8" : "#2a3431",
+            width: 12,
+            height: 12,
+          },
+        };
+      }),
+    [hops, activeStep, playing],
+  );
+
+  const focusStep = selectedStep ?? activeStep;
+  useEffect(() => {
+    if (!focusStep) return;
+    const node = getNode(`step-${focusStep}`);
+    if (!node) return;
+    void setCenter(node.position.x + 130, node.position.y + 56, {
+      zoom: Math.max(getZoom(), 0.9),
+      duration: 450,
+    });
+  }, [focusStep, getNode, getZoom, setCenter]);
+
+  return (
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      nodeTypes={pathNodeTypes}
+      fitView
+      fitViewOptions={{ padding: 0.3 }}
+      nodesDraggable={false}
+      nodesConnectable={false}
+      minZoom={0.3}
+      onNodeClick={(_, node) => onSelect(Number(node.id.replace("step-", "")))}
+    >
+      <Background variant={BackgroundVariant.Dots} gap={30} size={1} color="#1d2724" />
+    </ReactFlow>
+  );
+}
+
+function PathStage(props: {
+  hops: Hop[];
+  graph: GraphView;
+  activeStep: number;
+  selectedStep: number | null;
+  playing: boolean;
+  onSelect: (step: number) => void;
+}) {
+  return (
+    <ReactFlowProvider>
+      <PathBoard {...props} />
+    </ReactFlowProvider>
+  );
+}
+
+function ArchitectureBoard({
+  graph,
+  hops,
+  activeStep,
+  onSelect,
+}: {
+  graph: GraphView;
+  hops: Hop[];
+  activeStep: number;
+  onSelect: (step: number) => void;
+}) {
+  const severityByNode = useMemo(() => {
+    const map = new Map<string, { severity: Severity; step: number }>();
+    for (const hop of hops) {
+      if (activeStep > 0 && hop.hop > activeStep) continue;
+      map.set(hop.nodeId, { severity: hop.severity, step: hop.hop });
+    }
+    return map;
+  }, [hops, activeStep]);
+
+  const nodes = useMemo<CircuitNode[]>(
+    () =>
+      layoutGraph(graph).map(({ node, position }) => {
+        const hit = severityByNode.get(node.id);
+        return {
+          id: node.id,
+          type: "circuit",
+          position,
+          data: {
+            node,
+            ...(hit ? { severity: hit.severity, step: hit.step } : {}),
+            ...(activeStep > 0 && !hit ? { dimmed: true } : {}),
+          },
+        };
+      }),
+    [graph, severityByNode, activeStep],
+  );
+
+  const edges = useMemo<Edge[]>(
+    () =>
+      graph.edges.map((edge) => {
+        const to = severityByNode.get(edge.to);
+        const from = severityByNode.get(edge.from);
+        const active = Boolean(from && to);
+        return {
+          id: edge.id,
+          source: edge.from,
+          target: edge.to,
+          animated: active,
+          className: active
+            ? `edge edge--${to?.severity ?? "HARD_CRASH"}`
+            : `edge ${activeStep > 0 ? "edge--dimmed" : ""}`,
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color: active ? severityColor(to?.severity) : "#2a3431",
+            width: 12,
+            height: 12,
+          },
+        };
+      }),
+    [graph, severityByNode, activeStep],
+  );
+
+  return (
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      nodeTypes={circuitNodeTypes}
+      fitView
+      fitViewOptions={{ padding: 0.2 }}
+      minZoom={0.1}
+      nodesDraggable={false}
+      nodesConnectable={false}
+      onNodeClick={(_, node) => {
+        const hit = severityByNode.get(node.id);
+        if (hit) onSelect(hit.step);
+      }}
+    >
+      <Background variant={BackgroundVariant.Dots} gap={26} size={1} color="#1d2724" />
+    </ReactFlow>
+  );
+}
+
+function EvidencePanel({
+  hop,
+  node,
+  code,
+  testCode,
+  onClose,
+}: {
+  hop: Hop;
+  node: GraphNode | undefined;
+  code: string;
+  testCode: string | null;
+  onClose: () => void;
+}) {
+  return (
+    <aside className="evidence" aria-label={`Source for step ${hop.hop}`}>
+      <div className="evidence__head">
+        <span className="evidence__step">Step {hop.hop}</span>
+        <button type="button" className="icon-btn icon-btn--small" onClick={onClose} aria-label="Close source panel">
+          ×
+        </button>
+      </div>
+      <h2 className="evidence__title">{node?.name ?? hop.nodeId}</h2>
+      <div className="evidence__ref">
+        {hop.ref ? `${hop.ref.file}:${hop.ref.startLine}-${hop.ref.endLine}` : "No saved location"}
+      </div>
+      <Outcome severity={hop.severity} />
+      <p className="evidence__consequence">{consequence(hop)}</p>
+      {code ? (
+        <pre className="source-lines">{code}</pre>
+      ) : (
+        <p className="evidence__empty">No saved source lines for this step.</p>
+      )}
+      {testCode ? (
+        <button
+          type="button"
+          className="quiet-btn evidence__copy"
+          onClick={() => void navigator.clipboard.writeText(testCode)}
+        >
+          Copy regression test
+        </button>
+      ) : null}
+    </aside>
+  );
+}
+
+function ScenarioRow({ scenario }: { scenario: BenchScenarioView }) {
+  const hits = scenario.expected.filter((row) => row.modelCited === true).length;
+  return (
+    <div className="compare-row">
+      <span className="compare-row__name">{scenario.id}</span>
+      <span className="compare-row__metric">
+        search {scenario.expected.filter((row) => row.ragRetrieved).length}/{scenario.expected.length}
+      </span>
+      <span className="compare-row__metric">
+        {scenario.modelStatus === "pending" ? "model not measured" : `model ${hits}/${scenario.expected.length}`}
+      </span>
+    </div>
+  );
+}
+
+function ComparePanel({ bench, onClose }: { bench: BenchResult | null; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const measured = bench?.scenarios.filter((scenario) => scenario.modelStatus === "measured") ?? [];
+  const pending = bench?.scenarios.filter((scenario) => scenario.modelStatus === "pending") ?? [];
+
+  return (
+    <div className="compare-backdrop" onClick={onClose}>
+      <div
+        className="compare"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="compare-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="compare__head">
+          <h2 id="compare-title" className="compare__title">
+            Compare results
+          </h2>
+          <button type="button" className="icon-btn icon-btn--small" onClick={onClose} aria-label="Close comparison">
+            ×
+          </button>
+        </div>
+        {bench ? (
+          <>
+            <div className="compare__metrics">
+              <div className="compare__metric">
+                <strong>{formatPercent(bench.summary.avgRetrievalRecall)}</strong>
+                <span>of expected files found by search</span>
+              </div>
+              <div className="compare__metric">
+                <strong>
+                  {bench.summary.avgReasoningRecall === null
+                    ? "Not measured"
+                    : formatPercent(bench.summary.avgReasoningRecall)}
+                </strong>
+                <span>
+                  model traced, {bench.summary.measuredScenarios} of {bench.summary.scenarios}{" "}
+                  scenarios
+                </span>
+              </div>
+            </div>
+            <p className="compare__note">
+              Expected files come from reading the source. The model's output is scored against
+              them, never the reverse.
+              {bench.groundTruth.reviewed ? "" : " These expectations are pending owner review."}
+            </p>
+            <div className="compare__list">
+              {measured.map((scenario) => (
+                <ScenarioRow key={scenario.id} scenario={scenario} />
+              ))}
+            </div>
+            {pending.length > 0 ? (
+              <details className="compare__pending">
+                <summary>{pending.length} scenarios not measured yet</summary>
+                <div className="compare__list">
+                  {pending.map((scenario) => (
+                    <ScenarioRow key={scenario.id} scenario={scenario} />
+                  ))}
+                </div>
+              </details>
+            ) : null}
+          </>
+        ) : (
+          <p className="compare__note">No saved comparison for this run.</p>
+        )}
+        <div className="compare__foot">Saved replay · dub @ d491d09</div>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
-  const [activeHop, setActiveHop] = useState(0);
+  const isPhone = useIsPhone();
   const [playing, setPlaying] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [activeStep, setActiveStep] = useState(0);
+  const [selectedStep, setSelectedStep] = useState<number | null>(null);
+  const [mode, setMode] = useState<"path" | "architecture">("path");
+  const [compareOpen, setCompareOpen] = useState(false);
   const [fault, setFault] = useState<string>(FAULTS[0]?.id ?? "duplicate-webhook");
   const [graph, setGraph] = useState<GraphView>(REPLAY_GRAPH);
   const [hops, setHops] = useState<Hop[]>(REPLAY_HOPS);
@@ -159,7 +587,6 @@ export default function App() {
   const [bench, setBench] = useState<BenchResult | null>(REPLAY_BENCH);
   const [evidence, setEvidence] = useState<Record<string, string>>(REPLAY_EVIDENCE);
   const [origin, setOrigin] = useState<Origin>("replay");
-  const [view, setView] = useState<"board" | "rag">("board");
   const [sourceExcerpt, setSourceExcerpt] = useState<string | null>(null);
 
   useEffect(() => {
@@ -178,87 +605,38 @@ export default function App() {
     };
   }, []);
 
-  const maxHop = hops.length > 0 ? Math.max(...hops.map((hop) => hop.hop)) : 0;
+  const maxStep = hops.length > 0 ? Math.max(...hops.map((hop) => hop.hop)) : 0;
+  const hopAt = useCallback(
+    (step: number) => hops.find((hop) => hop.hop === step),
+    [hops],
+  );
+  const selectedHop = selectedStep === null ? undefined : hopAt(selectedStep);
+  const selectedNode = selectedHop
+    ? graph.nodes.find((candidate) => candidate.id === selectedHop.nodeId)
+    : undefined;
+  const activeHop = activeStep > 0 ? hopAt(activeStep) : undefined;
+  const evidenceCode =
+    sourceExcerpt ?? (selectedHop ? evidence[selectedHop.nodeId] : undefined) ?? "";
 
   useEffect(() => {
     if (!playing) return;
-    if (activeHop >= maxHop) {
+    if (activeStep >= maxStep) {
       setPlaying(false);
       return;
     }
-    const timer = setTimeout(() => setActiveHop((hop) => hop + 1), 900);
+    const timer = setTimeout(
+      () => setActiveStep((step) => Math.min(step + 1, maxStep)),
+      1600,
+    );
     return () => clearTimeout(timer);
-  }, [playing, activeHop, maxHop]);
-
-  const severityByNode = useMemo(() => {
-    const map = new Map<string, { severity: Severity; hop: number }>();
-    for (const hop of hops) {
-      if (hop.hop > activeHop) continue;
-      map.set(hop.nodeId, { severity: hop.severity, hop: hop.hop });
-    }
-    return map;
-  }, [hops, activeHop]);
-
-  const hopByNode = useMemo(() => {
-    const map = new Map<string, Hop>();
-    for (const hop of hops) map.set(hop.nodeId, hop);
-    return map;
-  }, [hops]);
-
-  const nodes = useMemo<CircuitNode[]>(
-    () =>
-      layoutGraph(graph).map(({ node, position }) => {
-        const hit = severityByNode.get(node.id);
-        return {
-          id: node.id,
-          type: "circuit",
-          position,
-          data: {
-            node,
-            ...(hit ? { severity: hit.severity, hop: hit.hop } : {}),
-            ...(activeHop > 0 && !hit ? { dimmed: true } : {}),
-          },
-        };
-      }),
-    [graph, severityByNode, activeHop],
-  );
-
-  const edges = useMemo<Edge[]>(
-    () =>
-      graph.edges.map((edge) => {
-        const from = severityByNode.get(edge.from);
-        const to = severityByNode.get(edge.to);
-        const active = Boolean(from && to);
-        const color = active ? severityColor(to?.severity) : "#26262a";
-        return {
-          id: edge.id,
-          source: edge.from,
-          target: edge.to,
-          animated: active,
-          className: active
-            ? `edge edge--${to?.severity ?? "HARD_CRASH"}`
-            : `edge ${activeHop > 0 ? "edge--dimmed" : ""}`,
-          markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
-        };
-      }),
-    [graph, severityByNode, activeHop],
-  );
-
-  const selected = graph.nodes.find((node) => node.id === selectedId);
-  const selectedHit = selectedId ? severityByNode.get(selectedId) : undefined;
-  const selectedHop = selectedId ? hopByNode.get(selectedId) : undefined;
-  const evidenceRef = selectedHop?.ref ?? selected?.ref;
-  const evidenceCode = sourceExcerpt ?? (selectedId ? evidence[selectedId] : undefined) ?? "";
-  const mechanism = selectedHop?.mechanism ?? "No cascade evidence for this node.";
+  }, [playing, activeStep, maxStep]);
 
   useEffect(() => {
-    if (selectedId === null || origin !== "live") {
+    if (selectedStep === null || origin !== "live" || !selectedHop?.ref) {
       setSourceExcerpt(null);
       return;
     }
-    const node = graph.nodes.find((candidate) => candidate.id === selectedId);
-    if (!node) return;
-    const ref = hopByNode.get(selectedId)?.ref ?? node.ref;
+    const ref = selectedHop.ref;
     const params = new URLSearchParams({
       repo: graph.repo.name,
       file: ref.file,
@@ -273,255 +651,189 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [selectedId, origin, graph, hopByNode]);
+  }, [selectedStep, origin, graph, selectedHop]);
 
-  const run = useCallback(() => {
-    if (maxHop === 0) return;
-    setActiveHop(0);
+  const trace = () => {
+    if (activeStep === 0 || activeStep >= maxStep) setActiveStep(1);
     setPlaying(true);
-  }, [maxHop]);
+  };
 
-  const reset = useCallback(() => {
+  const reset = () => {
     setPlaying(false);
-    setActiveHop(0);
-  }, []);
+    setActiveStep(0);
+    setSelectedStep(null);
+  };
+
+  const stepBy = (delta: number) => {
+    setPlaying(false);
+    const base = activeStep === 0 ? 1 : activeStep;
+    setActiveStep(Math.max(1, Math.min(maxStep, base + delta)));
+  };
+
+  const selectStep = (step: number) => {
+    setPlaying(false);
+    setActiveStep(step);
+    setSelectedStep(step);
+  };
+
+  const actionLabel =
+    activeStep === 0
+      ? "Trace impact"
+      : playing
+        ? "Pause"
+        : activeStep >= maxStep
+          ? "Replay"
+          : "Resume";
 
   return (
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="brand__mark" />
+          <span className="brand__mark" aria-hidden="true" />
           <span className="brand__name">ChaosMap</span>
         </div>
-        <div className="repo-pill">
-          {graph.repo.name}
-          <span>@ {graph.repo.commitSha.slice(0, 7)}</span>
-        </div>
-        <div className={`origin origin--${origin}`}>
-          {origin === "replay" ? "offline replay" : "live artifacts"}
-        </div>
-        <div className="segmented">
-          <button
-            type="button"
-            className={`segmented__item ${view === "board" ? "segmented__item--active" : ""}`}
-            onClick={() => setView("board")}
-          >
-            Board
-          </button>
-          <button
-            type="button"
-            className={`segmented__item ${view === "rag" ? "segmented__item--active" : ""}`}
-            onClick={() => setView("rag")}
-          >
-            RAG vs model
-          </button>
-        </div>
-        <div className="controls">
-          <button type="button" className="btn btn--ghost" onClick={reset}>
-            Reset
-          </button>
-          <span className="hop-meter">
-            Hop {activeHop} / {maxHop}
+        <div className="topbar__meta">
+          <span className="replay">
+            <span className="replay__dot" aria-hidden="true" />
+            Saved replay
           </span>
-          <button type="button" className="btn btn--primary" onClick={run} disabled={maxHop === 0}>
-            {playing ? "Tracing" : "Run cascade"}
+          <button type="button" className="quiet-btn" onClick={() => setCompareOpen(true)}>
+            Compare results
           </button>
         </div>
       </header>
 
-      <div className="body">
-        <aside className="rail">
-          <div className="rail__title">Break this</div>
-          <div className="faults">
-            {FAULTS.map((option) => (
+      <main className="main">
+        <div className="intro">
+          <div className="intro__text">
+            <h1 className="intro__title">Duplicate webhook</h1>
+            <p className="intro__line" aria-live="polite">
+              {activeHop ? consequence(activeHop) : ""}
+            </p>
+          </div>
+          <div className="controls" role="group" aria-label="Trace controls">
+            <button type="button" className="action" onClick={playing ? () => setPlaying(false) : trace}>
+              {actionLabel}
+            </button>
+            <div className="stepper">
               <button
-                key={option.id}
                 type="button"
-                disabled={!option.supported}
-                title={option.reason ?? ""}
-                className={`fault ${fault === option.id ? "fault--active" : ""} ${
-                  option.supported ? "" : "fault--disabled"
-                }`}
-                onClick={() => {
-                  setFault(option.id);
-                  reset();
-                }}
+                className="icon-btn"
+                onClick={() => stepBy(-1)}
+                disabled={activeStep <= 1}
+                aria-label="Previous step"
               >
-                <span className="fault__name">{option.id}</span>
-                <span className="fault__hops">
-                  {option.supported ? `${hops.length} hops` : "no replay"}
-                </span>
+                ‹
               </button>
-            ))}
-          </div>
-          <div className="legend">
-            <div className="legend__title">Severity</div>
-            {SEVERITIES.map((severity) => (
-              <div key={severity} className="legend__row">
-                <span className={`swatch swatch--${severity}`} />
-                {severity.replace(/_/g, " ").toLowerCase()}
-              </div>
-            ))}
-          </div>
-          {origin === "replay" ? (
-            <div className="provenance">
-              <div className="provenance__count">
-                {REPLAY_MANIFEST.requests.total} saved requests
-              </div>
-              <div>
-                map {REPLAY_MANIFEST.requests.map.attempts} (
-                {REPLAY_MANIFEST.requests.map.repairs} repair), simulate{" "}
-                {REPLAY_MANIFEST.requests.simulate.attempts}
-              </div>
-              <div>Model output is not ground truth.</div>
+              <span className="step-meter" aria-live="polite">
+                {activeStep === 0 ? "Ready" : `Step ${activeStep} of ${maxStep}`}
+              </span>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => stepBy(1)}
+                disabled={activeStep >= maxStep}
+                aria-label="Next step"
+              >
+                ›
+              </button>
             </div>
-          ) : null}
-        </aside>
-
-        <main className="board">
-          {view === "board" ? (
-            <>
-              <div className="lanes">
-                <span>Client / UI</span>
-                <span>API and middleware</span>
-                <span>Workers and queues</span>
-                <span>Data and external</span>
-              </div>
-              <div className="canvas">
-                <ReactFlow
-                  nodes={nodes}
-                  edges={edges}
-                  nodeTypes={nodeTypes}
-                  fitView
-                  onNodeClick={(_, node) => setSelectedId(node.id)}
-                  onPaneClick={() => setSelectedId(null)}
-                >
-                  <Background variant={BackgroundVariant.Dots} gap={26} size={1} color="#232327" />
-                </ReactFlow>
-              </div>
-            </>
-          ) : (
-            <section className="bench">
-              <div className="bench__head">
-                <div>
-                  <div className="bench__eyebrow">Source-backed comparison</div>
-                  <h2 className="bench__title">BM25 retrieval vs model reasoning</h2>
-                </div>
-                {bench ? (
-                  <div className="bench__stats">
-                    <div className="bench__stat">
-                      <strong>{formatPercent(bench.summary.avgRetrievalRecall)}</strong>
-                      <span>BM25 retrieval coverage</span>
-                    </div>
-                    <div className="bench__stat">
-                      <strong>
-                        {bench.summary.avgReasoningRecall === null
-                          ? "pending"
-                          : formatPercent(bench.summary.avgReasoningRecall)}
-                      </strong>
-                      <span>
-                        Model reasoning, {bench.summary.measuredScenarios}/{bench.summary.scenarios}{" "}
-                        scenarios
-                      </span>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-
-              {bench ? (
-                <>
-                  <div className="bench__note">
-                    {bench.groundTruth.reviewed
-                      ? "Ground truth reviewed."
-                      : "Ground truth is curated from source inspection and is pending owner review."}{" "}
-                    Model output is never used as ground truth.
-                  </div>
-                  {bench.scenarios.map((scenario) => (
-                    <div key={scenario.id} className="bench__card">
-                      <div className="bench__probe">{scenario.id}</div>
-                      <div className="bench__meta">
-                        query: {scenario.query} | top {bench.topK} chunks
-                      </div>
-                      <div className="bench__table">
-                        <div className="bench__tr bench__tr--head">
-                          <span>Expected file</span>
-                          <span>BM25</span>
-                          <span>Model</span>
-                        </div>
-                        {scenario.expected.map((row) => (
-                          <div key={`${row.file}:${row.startLine}`} className="bench__tr">
-                            <span className="bench__node">
-                              {row.file}:{row.startLine}
-                              <em>{row.reason}</em>
-                            </span>
-                            <span className={row.ragRetrieved ? "bench__ok" : "bench__miss"}>
-                              {row.ragRetrieved ? "hit" : "miss"}
-                            </span>
-                            <span
-                              className={
-                                row.modelCited === null
-                                  ? "bench__pending"
-                                  : row.modelCited
-                                    ? "bench__ok"
-                                    : "bench__miss"
-                              }
-                            >
-                              {row.modelCited === null
-                                ? "pending"
-                                : row.modelCited
-                                  ? "hit"
-                                  : "miss"}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </>
-              ) : (
-                <div className="bench__empty">
-                  No benchmark artifact yet. Run `chaosmap bench` against a simulation.
-                </div>
-              )}
-            </section>
-          )}
-        </main>
-
-        <aside className={`drawer ${selected ? "drawer--open" : ""}`}>
-          {selected ? (
-            <>
-              <div className="drawer__eyebrow">Evidence</div>
-              <h2 className="drawer__title">{selected.name}</h2>
-              <div className="drawer__ref">
-                {evidenceRef
-                  ? `${evidenceRef.file}:${evidenceRef.startLine}-${evidenceRef.endLine}`
-                  : ""}
-              </div>
-              {selectedHit ? (
-                <span className={`badge badge--${selectedHit.severity}`}>
-                  {selectedHit.severity.replace(/_/g, " ")}
-                </span>
-              ) : (
-                <span className="badge">Untriggered</span>
-              )}
-              <p className="drawer__mechanism">{mechanism}</p>
-              <pre className="code">{evidenceCode}</pre>
-              <button
-                type="button"
-                className="btn btn--primary btn--block"
-                disabled={!testCode}
-                onClick={() => {
-                  if (testCode) void navigator.clipboard.writeText(testCode);
-                }}
-              >
-                {testCode ? "Copy regression test" : "No regression test"}
+            {activeStep > 0 ? (
+              <button type="button" className="quiet-btn" onClick={reset}>
+                Reset
               </button>
-            </>
+            ) : null}
+          </div>
+        </div>
+
+        <div className={`stage ${mode === "architecture" ? "stage--architecture" : ""}`}>
+          {mode === "path" ? (
+            isPhone ? (
+              <ol className="steps" aria-label="Impact steps">
+                {hops.map((hop) => {
+                  const node = graph.nodes.find((candidate) => candidate.id === hop.nodeId);
+                  const reached = activeStep === 0 || hop.hop <= activeStep;
+                  return (
+                    <li key={hop.hop}>
+                      <button
+                        type="button"
+                        className={`step ${reached ? "step--reached" : ""} ${
+                          selectedStep === hop.hop ? "step--selected" : ""
+                        }`}
+                        onClick={() => selectStep(hop.hop)}
+                      >
+                        <span className="step__index">{hop.hop}</span>
+                        <span className="step__body">
+                          <span className="step__name">{node?.name ?? hop.nodeId}</span>
+                          <Outcome severity={hop.severity} />
+                        </span>
+                        <span className="step__chevron" aria-hidden="true">
+                          ›
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : (
+              <div className="canvas">
+                <PathStage
+                  hops={hops}
+                  graph={graph}
+                  activeStep={activeStep}
+                  selectedStep={selectedStep}
+                  playing={playing}
+                  onSelect={selectStep}
+                />
+              </div>
+            )
           ) : (
-            <div className="drawer__empty">Select a node to inspect evidence.</div>
+            <div className="canvas">
+              <ArchitectureBoard
+                graph={graph}
+                hops={hops}
+                activeStep={activeStep}
+                onSelect={selectStep}
+              />
+            </div>
           )}
-        </aside>
-      </div>
+        </div>
+
+        <div className="stage-foot">
+          <button
+            type="button"
+            className="quiet-btn"
+            onClick={() => setMode(mode === "path" ? "architecture" : "path")}
+          >
+            {mode === "path" ? "Show full architecture" : "Back to impact path"}
+          </button>
+          <div className="provenance">
+            <span>
+              {origin === "replay" ? "Saved replay" : "Live artifacts"} · {graph.repo.name} @{" "}
+              {graph.repo.commitSha.slice(0, 7)}
+            </span>
+            {origin === "replay" ? (
+              <span>
+                {REPLAY_MANIFEST.requests.total} requests ·{" "}
+                {REPLAY_MANIFEST.requests.map.repairs} repair
+              </span>
+            ) : null}
+            <span>Model output, not ground truth</span>
+          </div>
+        </div>
+      </main>
+
+      {selectedHop ? (
+        <EvidencePanel
+          hop={selectedHop}
+          node={selectedNode}
+          code={evidenceCode}
+          testCode={testCode}
+          onClose={() => setSelectedStep(null)}
+        />
+      ) : null}
+
+      {compareOpen ? <ComparePanel bench={bench} onClose={() => setCompareOpen(false)} /> : null}
     </div>
   );
 }
@@ -529,12 +841,12 @@ export default function App() {
 function severityColor(severity: Severity | undefined): string {
   switch (severity) {
     case "HARD_CRASH":
-      return "#cf5f57";
+      return "#dd7265";
     case "SILENT_CORRUPTION":
-      return "#d9a441";
+      return "#e3aa5f";
     case "GRACEFUL_DEGRADE":
-      return "#6fae8f";
+      return "#86dcc8";
     default:
-      return "#26262a";
+      return "#2a3431";
   }
 }
