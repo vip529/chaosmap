@@ -98,5 +98,7 @@ export const REPLAY_BENCH: BenchResult = {
 };
 
 export const REPLAY_EVIDENCE: Record<string, string> = Object.fromEntries(
-  evidenceRaw.hops.map((hop) => [hop.nodeId, hop.excerpt]),
+  evidenceRaw.hops
+    .filter((hop) => typeof hop.excerpt === "string")
+    .map((hop) => [hop.nodeId, hop.excerpt]),
 );

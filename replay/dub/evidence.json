@@ -60,8 +60,9 @@
       "nodeId": "worker:send-link-clicked-webhooks",
       "file": "apps/web/app/(ee)/api/cron/streams/send-link-clicked-webhooks/route.ts",
       "startLine": 209,
-      "endLine": 222,
-      "excerpt": "209:       for (const entry of entries as RedisStreamEntry<ClickEventTB>[]) {\n210:         const event = entry.data;\n211:         const workspaceWebhooks = webhooksByWorkspace[event.workspace_id] ?? [];\n212: \n213:         if (workspaceWebhooks.length === 0) {\n214:           processedEntryIds.push(entry.id);\n215:           continue;\n216:         }\n217: \n218:         const workspace = workspaceById.get(event.workspace_id);\n219:         if (!workspace || workspace.usage >= workspace.usageLimit) {\n220:           processedEntryIds.push(entry.id);\n221:           continue;\n222:         }"
+      "endLine": 209,
+      "excerpt": null,
+      "note": "Source not reproduced: this file is under Dub's Commercial License."
     }
   ]
 }

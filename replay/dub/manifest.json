@@ -40,7 +40,8 @@
   "sanitization": [
     "absolute repository root replaced with '.'",
     "no API keys or environment values included",
-    "source excerpts capped at 16 lines per hop"
+    "source excerpts capped at 16 lines per hop",
+    "no source excerpts from directories under Dub's Commercial License"
   ],
   "uncertainty": [
     "Model output is not ground truth",

@@ -13,13 +13,16 @@ graph.repo.root = ".";
 
 const hops = [];
 for (const hop of simulation.hops) {
-  const lines = (await readFile(join(dubRoot, hop.ref.file), "utf8")).split(/\r?\n/);
+  const restricted = hop.ref.file.includes("(ee)");
+  const lines = restricted ? [] : (await readFile(join(dubRoot, hop.ref.file), "utf8")).split(/\r?\n/);
   const from = hop.ref.startLine;
-  const to = Math.min(hop.ref.endLine, from + 15, lines.length);
-  const excerpt = lines
-    .slice(from - 1, to)
-    .map((line, index) => `${from + index}: ${line}`)
-    .join("\n");
+  const to = restricted ? from : Math.min(hop.ref.endLine, from + 15, lines.length);
+  const excerpt = restricted
+    ? null
+    : lines
+        .slice(from - 1, to)
+        .map((line, index) => `${from + index}: ${line}`)
+        .join("\n");
   hops.push({
     hop: hop.hop,
     nodeId: hop.nodeId,
@@ -27,6 +30,9 @@ for (const hop of simulation.hops) {
     startLine: from,
     endLine: to,
     excerpt,
+    ...(restricted
+      ? { note: "Source not reproduced: this file is under Dub's Commercial License." }
+      : {}),
   });
 }
 
@@ -60,6 +66,7 @@ const manifest = {
     "absolute repository root replaced with '.'",
     "no API keys or environment values included",
     "source excerpts capped at 16 lines per hop",
+    "no source excerpts from directories under Dub's Commercial License",
   ],
   uncertainty: [
     "Model output is not ground truth",

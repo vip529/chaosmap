@@ -21,10 +21,14 @@ describe("offline replay", () => {
     expect(REPLAY_MANIFEST.requests.total).toBe(3);
   });
 
-  it("keeps source evidence for every cascade hop", () => {
+  it("keeps source evidence for every hop that may be reproduced", () => {
     expect(REPLAY_HOPS.length).toBeGreaterThan(0);
     for (const hop of REPLAY_HOPS) {
-      expect(REPLAY_EVIDENCE[hop.nodeId]).toBeTruthy();
+      if (hop.ref?.file.includes("(ee)")) {
+        expect(REPLAY_EVIDENCE[hop.nodeId]).toBeUndefined();
+      } else {
+        expect(REPLAY_EVIDENCE[hop.nodeId]).toBeTruthy();
+      }
     }
   });
 
