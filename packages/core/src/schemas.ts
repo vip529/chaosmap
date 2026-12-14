@@ -91,10 +91,12 @@ export const CascadeHopSchema = z.object({
   ref: RefSchema,
 });
 
+// An observed dependency and a proposed failure transition have different semantics.
+export const ProposedKindSchema = z.enum([...EdgeKindSchema.options, "invalidates", "retries", "propagates", "skips", "recovers"]);
 export const ProposedEdgeSchema = z.object({
   from: z.string().min(1),
   to: z.string().min(1),
-  kind: EdgeKindSchema,
+  kind: ProposedKindSchema,
   condition: z.string().min(1).optional(),
   ref: RefSchema,
 });

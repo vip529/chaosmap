@@ -1,3 +1,5 @@
+import { parsePackedSnapshot } from "./snapshot";
+import type { PackResult } from "./packer";
 import { importSpecifiers, resolveCandidates } from "./evidence";
 
 export interface SourceRange {
@@ -168,4 +170,32 @@ export function buildDependencyGraph(input: {
       callEdges: edges.filter((edge) => edge.kind === "call").length,
     },
   };
+}
+
+// Derive hints from the exact snapshot, including its exclusions and token limit.
+export function snapshotDependencies(pack: Pick<PackResult, "repo" | "commitSha" | "text">) {
+  return buildDependencyGraph({
+    repoName: pack.repo, commitSha: pack.commitSha,
+    files: parsePackedSnapshot(pack.text).map(({ file, text }) => ({ path: file, content: text })),
+  });
+}
+
+export function dependencyHints(graph: DependencyGraph): string {
+  const files = graph.nodes.filter(node => node.kind === "file");
+  const ids = new Map(files.map((node, i) => [node.id, i]));
+  const lines = files.map((node, i) => [i + " " + node.range.file]);
+  for (const node of graph.nodes) {
+    if (node.kind !== "function") continue;
+    const index = ids.get("file:" + node.range.file);
+    if (index !== undefined) lines[index]?.push(node.name + "@" + node.range.startLine);
+  }
+  for (const edge of graph.edges) {
+    const index = ids.get(edge.from);
+    if (index !== undefined) lines[index]?.push(edge.kind + ">" + ids.get(edge.to) + "@" + edge.ref.startLine);
+  }
+  return [
+    "STATIC INDEX (heuristic only): file number, path, symbols@line and consumer dependencies kind>providerNumber@line.",
+    "Verify against source. A caller depends on a provider. Failures can travel back to the caller only if its error handling permits. An import alone proves no runtime effect.",
+    ...lines.map(line => line.join(" ")),
+  ].join("\n");
 }

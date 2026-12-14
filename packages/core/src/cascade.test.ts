@@ -40,3 +40,8 @@ describe("cascade structure", () => {
     expect(kinds).toContain("duplicate-hop");
   });
 });
+
+it("rejects a future or terminal predecessor", () => {
+  const result = validateCascade([hop(1, [2]), { ...hop(2), terminal: true }, hop(3)]);
+  expect(result.map(issue => issue.kind)).toEqual(expect.arrayContaining(["out-of-order", "terminal-parent"]));
+});

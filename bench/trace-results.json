@@ -1,0 +1,294 @@
+{
+  "generatedAt": "2026-12-14T09:26:28.900Z",
+  "commitSha": "d491d094ff6d0285916338ce9df27a21690df4e8",
+  "model": "subq-savant-1.4",
+  "reviewed": false,
+  "method": "Pinned map and fresh simulations, revalidated offline in request order. Usage includes rejected attempts and excludes separate test generation.",
+  "summary": {
+    "scenarios": 3,
+    "measured": 3,
+    "retrievalLineRecall": 0.5277777777777778,
+    "modelLineRecall": 0.611111111111111,
+    "causalSupport": 0.14285714285714285,
+    "guardReach": 0.6666666666666666,
+    "promptTokens": 9322716,
+    "completionTokens": 72735
+  },
+  "scenarios": [
+    {
+      "scenario": "duplicate-webhook",
+      "attempts": 1,
+      "usage": {
+        "promptTokens": 2330230,
+        "completionTokens": 31173,
+        "totalTokens": 2361403
+      },
+      "acceptedAttempt": 1,
+      "triggerMatchesScenario": true,
+      "retrievalLineRecall": 0.6666666666666666,
+      "independentRetrievalLineRecall": 0.6666666666666666,
+      "reasoningLineRecall": 1,
+      "guardReach": 1,
+      "transitionCounts": {
+        "forward": 3,
+        "reverseOnly": 1,
+        "unmapped": 3
+      },
+      "causalSupport": 0.42857142857142855,
+      "testVerification": "pending",
+      "hops": [
+        {
+          "hop": 1,
+          "nodeId": "queue:qstash",
+          "predecessors": [],
+          "ref": {
+            "file": "apps/web/lib/webhook/qstash.ts",
+            "startLine": 92,
+            "endLine": 126,
+            "symbol": "publishWebhookEventToQStash"
+          }
+        },
+        {
+          "hop": 2,
+          "nodeId": "api:/webhooks/callback",
+          "ref": {
+            "file": "apps/web/app/api/webhooks/callback/route.ts",
+            "startLine": 21,
+            "endLine": 45,
+            "symbol": "POST"
+          }
+        },
+        {
+          "hop": 3,
+          "nodeId": "table:Webhook",
+          "predecessors": [
+            2
+          ],
+          "ref": {
+            "file": "apps/web/lib/webhook/failure.ts",
+            "startLine": 12,
+            "endLine": 62,
+            "symbol": "handleWebhookFailure"
+          }
+        },
+        {
+          "hop": 4,
+          "nodeId": "table:Webhook",
+          "predecessors": [
+            2
+          ],
+          "ref": {
+            "file": "apps/web/lib/webhook/failure.ts",
+            "startLine": 65,
+            "endLine": 73,
+            "symbol": "resetWebhookFailureCount"
+          }
+        },
+        {
+          "hop": 5,
+          "nodeId": "external:tinybird",
+          "predecessors": [
+            2
+          ],
+          "ref": {
+            "file": "apps/web/app/api/webhooks/callback/route.ts",
+            "startLine": 62,
+            "endLine": 73
+          }
+        },
+        {
+          "hop": 6,
+          "nodeId": "table:Project",
+          "predecessors": [
+            3
+          ],
+          "ref": {
+            "file": "apps/web/lib/webhook/click-webhook-workspaces.ts",
+            "startLine": 51,
+            "endLine": 58,
+            "symbol": "syncWorkspaceWebhookStatus"
+          }
+        },
+        {
+          "hop": 7,
+          "nodeId": "cache:upstash-redis",
+          "predecessors": [
+            3
+          ],
+          "ref": {
+            "file": "apps/web/lib/webhook/click-webhook-workspaces.ts",
+            "startLine": 60,
+            "endLine": 70
+          }
+        },
+        {
+          "hop": 8,
+          "nodeId": "stream:workspace-click-events",
+          "predecessors": [
+            7
+          ],
+          "ref": {
+            "file": "apps/web/lib/upstash/redis-streams/workspace-click-events.ts",
+            "startLine": 20,
+            "endLine": 26,
+            "symbol": "publishWorkspaceClickEvent"
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "redis-down",
+      "attempts": 1,
+      "usage": {
+        "promptTokens": 2330184,
+        "completionTokens": 22373,
+        "totalTokens": 2352557
+      },
+      "acceptedAttempt": 1,
+      "triggerMatchesScenario": true,
+      "retrievalLineRecall": 0.25,
+      "independentRetrievalLineRecall": 0.25,
+      "reasoningLineRecall": 0.5,
+      "guardReach": 0,
+      "transitionCounts": {
+        "forward": 0,
+        "reverseOnly": 2,
+        "unmapped": 0
+      },
+      "causalSupport": 0,
+      "testVerification": "pending",
+      "hops": [
+        {
+          "hop": 1,
+          "nodeId": "cache:upstash-redis",
+          "predecessors": [],
+          "ref": {
+            "file": "apps/web/lib/upstash/redis.ts",
+            "startLine": 4,
+            "endLine": 7,
+            "symbol": "redis"
+          }
+        },
+        {
+          "hop": 2,
+          "nodeId": "api:/links/metatags",
+          "predecessors": [
+            1
+          ],
+          "ref": {
+            "file": "apps/web/app/api/links/metatags/utils.ts",
+            "startLine": 221,
+            "endLine": 221
+          }
+        },
+        {
+          "hop": 3,
+          "nodeId": "api:/links/metatags",
+          "predecessors": [
+            1
+          ],
+          "ref": {
+            "file": "apps/web/app/api/links/metatags/route.ts",
+            "startLine": 31,
+            "endLine": 47
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "db-timeout",
+      "attempts": 2,
+      "usage": {
+        "promptTokens": 4662302,
+        "completionTokens": 19189,
+        "totalTokens": 4681491
+      },
+      "acceptedAttempt": 1,
+      "triggerMatchesScenario": true,
+      "retrievalLineRecall": 0.6666666666666666,
+      "independentRetrievalLineRecall": 0.6666666666666666,
+      "reasoningLineRecall": 0.3333333333333333,
+      "guardReach": 1,
+      "transitionCounts": {
+        "forward": 0,
+        "reverseOnly": 0,
+        "unmapped": 5
+      },
+      "causalSupport": 0,
+      "testVerification": "verified",
+      "hops": [
+        {
+          "hop": 1,
+          "nodeId": "db:planetscale-mysql",
+          "predecessors": [],
+          "ref": {
+            "file": "apps/web/lib/api/links/bulk-delete-links.ts",
+            "startLine": 74,
+            "endLine": 97,
+            "symbol": "deleteLinksBatch"
+          }
+        },
+        {
+          "hop": 2,
+          "nodeId": "table:Link",
+          "predecessors": [
+            1
+          ],
+          "ref": {
+            "file": "apps/web/lib/api/links/bulk-delete-links.ts",
+            "startLine": 75,
+            "endLine": 94
+          }
+        },
+        {
+          "hop": 3,
+          "nodeId": "cache:link-cache",
+          "predecessors": [
+            2
+          ],
+          "ref": {
+            "file": "apps/web/lib/api/links/bulk-delete-links.ts",
+            "startLine": 36,
+            "endLine": 50
+          }
+        },
+        {
+          "hop": 4,
+          "nodeId": "external:tinybird",
+          "predecessors": [
+            2
+          ],
+          "ref": {
+            "file": "apps/web/lib/api/links/bulk-delete-links.ts",
+            "startLine": 52,
+            "endLine": 53
+          }
+        },
+        {
+          "hop": 5,
+          "nodeId": "queue:qstash",
+          "predecessors": [
+            1
+          ],
+          "ref": {
+            "file": "apps/web/app/(ee)/api/cron/cleanup/link-retention/route.ts",
+            "startLine": 51,
+            "endLine": 53
+          }
+        },
+        {
+          "hop": 6,
+          "nodeId": "db:planetscale-mysql",
+          "predecessors": [
+            5
+          ],
+          "ref": {
+            "file": "apps/web/app/(ee)/api/cron/cleanup/link-retention/route.ts",
+            "startLine": 72,
+            "endLine": 87
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -55,3 +55,9 @@ describe("causalWarningsFor", () => {
     expect(warnings.join(" ")).toContain('effect is "recovery"');
   });
 });
+
+it("allows a successful response to mention an asynchronous failure", () => {
+  const warnings = causalWarningsFor(chaosmap, [hop(1,"a",{ effect:"success",
+    mechanism:"Returns 200 despite a deferred cache failure." })]);
+  expect(warnings).toEqual([]);
+});

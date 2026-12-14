@@ -12,9 +12,25 @@ All numbers here come from saved artifacts. Model output is never used as ground
 - Reasoning: the saved model cascade for the same scenario.
 - File hit: the file appears.
 - Line hit: the file matches and the line ranges overlap.
-- Causal support: consecutive predicted steps that follow a directed edge in the architecture map.
+- Causal support counts the fraction of declared parent-to-child transitions with a forward edge in the saved map. Reverse-only and unmapped transitions are counted separately. A map match alone cannot prove runtime behavior. A single step has no transitions and is excluded from this average.
 - Guard reach: expected guard lines overlapped by the model chain. This is range overlap only; it does not establish guard correctness.
 - Test verification: `verified` only if an isolated regression test reproduced the declared assertion.
+
+## December 14 branch evaluation
+
+Three new Savant simulations used the same pinned map and a static index of 2,270 files. Search and simulation received the same scenario descriptions. The model did not receive the expected files. [Results and citations](../bench/trace-results.json) include all four requests, totaling 9,322,716 input and 72,735 output tokens.
+
+| Scenario | Search line recall | Savant line recall | Forward map edges | Guard reach |
+| --- | ---: | ---: | ---: | ---: |
+| Duplicate webhook | 67% | 100% | 3 of 7 | 100% |
+| Redis outage | 25% | 50% | 0 of 2 | 0% |
+| Database timeout | 67% | 33% | 0 of 5 | 100% |
+
+Mean line recall was 61.1% for Savant and 52.8% for search. Mean forward edge coverage was 14.3%. Of 14 transitions, 3 matched the map, 3 had only a reverse dependency and 8 were unmapped. A single run on three scenarios cannot establish a general advantage.
+
+The validator changed during this run. The database request triggered a repair before the validator recognized retry and invalidation proposals and checked enclosing functions. After offline revalidation the first response passed in all three cases. The webhook prompt also enumerated allowed proposal types. These results describe the saved responses and do not measure a fresh map build.
+
+A separate [sandbox check](../sandbox/README.md) reproduced the database cleanup failure. The other two new traces have no fresh execution check.
 
 ## Combined historical baseline
 

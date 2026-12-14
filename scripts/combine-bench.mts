@@ -20,7 +20,7 @@ const historical: Record<string, string> = {
 interface Simulation {
   chaosmapCommit: string;
   trigger: { input: string; startNode?: string };
-  hops: Array<{ nodeId: string; ref: { file: string; startLine: number; endLine: number } }>;
+  hops: Array<{ hop: number; predecessors?: number[]; nodeId: string; ref: { file: string; startLine: number; endLine: number } }>;
 }
 
 interface Summary {
@@ -94,11 +94,12 @@ type CombinedRow = BenchScenarioResult & {
 };
 
 const combined: CombinedRow[] = [];
+const runDir = process.argv[2];
 
 for (const scenario of expected.scenarios) {
-  const finalDir = `.chaosmap/final-dec14/${scenario.id}`;
+  const finalDir = path.join(runDir ?? ".chaosmap/final-dec14", scenario.id);
   const fresh = fs.existsSync(path.join(finalDir, "simulation.json"));
-  const source = fresh ? finalDir : historical[scenario.id];
+  const source = fresh ? finalDir : runDir ? undefined : historical[scenario.id];
   if (!source) {
     console.log(`pending     ${scenario.id}`);
     continue;
@@ -117,6 +118,7 @@ for (const scenario of expected.scenarios) {
 
   const sourceKind = fresh ? "fresh" : "historical";
   const triggerMatchesScenario = simulation.trigger.input === scenario.trigger;
+  if (runDir && !triggerMatchesScenario) throw new Error(`Mismatched trigger for ${scenario.id}`);
   const graphPath = fs.existsSync(path.join(source, "chaosmap.json"))
     ? path.join(source, "chaosmap.json")
     : ".chaosmap/dub/chaosmap.json";
@@ -132,7 +134,7 @@ for (const scenario of expected.scenarios) {
     snapshot,
     expected: { ...expected, scenarios: [scenario] },
     modelRefsByScenario: { [scenario.id]: simulation.hops.map((hop) => hop.ref) },
-    modelNodeIdsByScenario: { [scenario.id]: simulation.hops.map((hop) => hop.nodeId) },
+    modelHopsByScenario: { [scenario.id]: simulation.hops },
     testStatusByScenario: {
       [scenario.id]: verify?.status === "TEST_VERIFIED" ? "verified" : verify ? "unverified" : "pending",
     },
@@ -175,8 +177,8 @@ function summarize(rows: CombinedRow[]) {
     measured: measured.length,
     retrievalLineRecall: mean(rows.map((row) => row.retrievalLineRecall)),
     modelLineRecall: mean(measured.map((row) => row.reasoningLineRecall ?? 0)),
-    causalSupport: mean(measured.map((row) => row.causalSupport ?? 0)),
-    guardReach: mean(measured.map((row) => row.guardReach ?? 0)),
+    causalSupport: mean(measured.flatMap(row => row.causalSupport === null ? [] : [row.causalSupport])),
+    guardReach: mean(measured.flatMap(row => row.guardReach === null ? [] : [row.guardReach])),
     promptTokens: rows.reduce((sum, row) => sum + (row.usage?.promptTokens ?? 0), 0),
     completionTokens: rows.reduce((sum, row) => sum + (row.usage?.completionTokens ?? 0), 0),
   };
@@ -194,6 +196,7 @@ const output = {
   },
 };
 
-fs.writeFileSync("bench/results-combined.json", `${JSON.stringify(output, null, 2)}\n`);
+const outputPath = path.join(runDir ?? "bench", "results-combined.json");
+fs.writeFileSync(outputPath, `${JSON.stringify(output, null, 2)}\n`);
 console.log(`summary     ${JSON.stringify(output.summary)}`);
-console.log("wrote bench/results-combined.json");
+console.log("wrote", outputPath);

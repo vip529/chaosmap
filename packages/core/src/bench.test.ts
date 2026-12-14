@@ -191,3 +191,25 @@ it("separates matching a file from citing the expected lines", () => {
   });
   expect(result.scenarios[1]?.expected[0]?.modelLineOverlap).toBeNull();
 });
+
+it("scores every incoming edge without inventing links between siblings", () => {
+  const graph = { ...chaosmap, edges: ["b", "c"].map(to => ({
+    id: to, from: "a", to, kind: "calls" as const, ref: { file: "src/a.ts", startLine: 1, endLine: 1 },
+  })) };
+  const row = runBench({ chaosmap: graph, snapshot, expected,
+    modelHopsByScenario: { s1: [
+      { hop: 1, nodeId: "a" }, { hop: 2, nodeId: "b" },
+      { hop: 3, nodeId: "c", predecessors: [1] },
+    ] },
+  }).scenarios[0];
+  expect(row?.causalSupport).toBe(1);
+});
+
+it("distinguishes a reverse dependency from a missing transition", () => {
+  const graph = { ...chaosmap, edges: [{ id: "edge", from: "caller", to: "cache", kind: "writes" as const,
+    ref: { file: "src/a.ts", startLine: 1, endLine: 1 } }] };
+  const row = runBench({ chaosmap: graph, snapshot, expected,
+    modelNodeIdsByScenario: { s1: ["cache", "caller", "unrelated"] } }).scenarios[0];
+  expect(row?.transitionCounts).toEqual({ forward: 0, reverseOnly: 1, unmapped: 1 });
+  expect(row?.causalSupport).toBe(0);
+});

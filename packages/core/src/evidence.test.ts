@@ -120,3 +120,11 @@ describe("evidenceForHops", () => {
     expect(evidence[1]?.state).toBe("experimentally_verified");
   });
 });
+
+it("keeps joins predicted when only one parent imports the target", async () => {
+  const root = await makeRepo();
+  const result = await evidenceForHops(root, chaosmap,
+    [hop(1, "a"), hop(2, "c"), { ...hop(3, "b"), predecessors: [1, 2] }],
+    { citationsVerified: true });
+  expect(result[2]?.state).toBe("predicted");
+});

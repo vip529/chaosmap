@@ -87,7 +87,7 @@ export function connectedTransitions(chaosmap: ChaosMap, hops: CascadeHop[]): bo
   return hops.map((hop, index) => {
     const list = predecessors[index] ?? [];
     if (list.length === 0) return true;
-    return list.some((predecessorHop) => {
+    return list.every((predecessorHop) => {
       const previous = byNumber.get(predecessorHop);
       return previous ? edges.has(`${previous.nodeId}->${hop.nodeId}`) : false;
     });
@@ -193,7 +193,7 @@ export async function evidenceForHops(
         reasons: [...reasons, "regression test reproduced the expected failure"],
       };
     }
-    if (options.citationsVerified && list.some((transition) => transition.importLink === "forward")) {
+    if (options.citationsVerified && list.length > 0 && list.every((transition) => transition.importLink === "forward")) {
       return { hop: hop.hop, state: "source_supported", reasons };
     }
     return { hop: hop.hop, state: "predicted", reasons };

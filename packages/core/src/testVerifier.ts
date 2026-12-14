@@ -304,7 +304,13 @@ export async function verifyRegressionTest(options: VerifyTestOptions): Promise<
         output,
       );
     }
-    if (!output.toLowerCase().includes(expectedFailure.toLowerCase())) {
+    // Stack frames can echo the test source, including the expected message.
+    // For drafts with a custom message require it on the actual error line.
+    const diagnostics = code.includes(expectedFailure)
+      ? output.replace(/\x1b\[[0-9;]*m/g, "").split("\n")
+          .filter(line => /^\s*(AssertionError|Error):/.test(line)).join("\n")
+      : output;
+    if (!diagnostics.toLowerCase().includes(expectedFailure.toLowerCase())) {
       return unverified(
         `failure did not match the expected assertion "${expectedFailure}"`,
         attempt,

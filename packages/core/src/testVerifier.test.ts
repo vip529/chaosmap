@@ -215,3 +215,16 @@ describe("isolation", () => {
     expect(result.status).toBe("TEST_VERIFIED");
   });
 });
+
+it("requires a custom failure message in the diagnostic, not an echoed source line", async () => {
+  const root = await makeRoot();
+  const saved = simulation("usage limit exceeded");
+  saved.regressionTest!.code = 'expect(usage, "usage limit exceeded").toBe(6);';
+  const check = (stderr: string) => verifyRegressionTest({
+    root, simulation: saved, runner: async () => run({stderr}), timeoutMs: 1000,
+  });
+  expect((await check('AssertionError: unrelated failure\n  7 | expect(usage, "usage limit exceeded").toBe(6);')).status)
+    .toBe("UNVERIFIED");
+  expect((await check("AssertionError: usage limit exceeded: expected 7 to be 6")).status)
+    .toBe("TEST_VERIFIED");
+});

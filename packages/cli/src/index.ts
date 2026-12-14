@@ -7,6 +7,7 @@ import {
   BenchExpectedFileSchema,
   ChaosMapSchema,
   mapRepository,
+  draftRegressionTest,
   type Ref,
   packRepository,
   readJsonFile,
@@ -195,14 +196,14 @@ program
       );
 
       let modelRefsByScenario: Record<string, Ref[]> | undefined;
-      let modelNodeIdsByScenario: Record<string, string[]> | undefined;
+      let modelHopsByScenario: Parameters<typeof runBench>[0]["modelHopsByScenario"] | undefined;
       let testStatusByScenario: Record<string, "verified" | "unverified" | "pending"> | undefined;
       try {
         const simulationPath = options.simulation ?? join(outDir, "simulation.json");
         const simulation = SimulationResultSchema.parse(await readJsonFile(simulationPath));
         const scenario = scenarioForSimulation(expected, simulation);
         modelRefsByScenario = { [scenario.id]: simulation.hops.map(hop => hop.ref) };
-        modelNodeIdsByScenario = { [scenario.id]: simulation.hops.map(hop => hop.nodeId) };
+        modelHopsByScenario = { [scenario.id]: simulation.hops };
         try {
           const verification = (await readJsonFile(join(dirname(simulationPath), "verify.json"))) as {
             status?: string;
@@ -223,7 +224,7 @@ program
         snapshot,
         expected,
         ...(modelRefsByScenario === undefined ? {} : { modelRefsByScenario }),
-        ...(modelNodeIdsByScenario === undefined ? {} : { modelNodeIdsByScenario }),
+        ...(modelHopsByScenario === undefined ? {} : { modelHopsByScenario }),
         ...(testStatusByScenario === undefined ? {} : { testStatusByScenario }),
         ...(options.topK === undefined ? {} : { topK: options.topK }),
       });
@@ -268,6 +269,22 @@ program
       console.log(`benchmark   ${benchmarkPath}`);
     },
   );
+
+program
+  .command("generate-test")
+  .description("Draft a Vitest test from a saved trace without executing it")
+  .argument("<repoPath>")
+  .requiredOption("--simulation <file>", "saved simulation.json")
+  .action(async (repoPath: string, options: { simulation: string }) => {
+    const root = resolve(repoPath);
+    const simulation = SimulationResultSchema.parse(await readJsonFile(options.simulation));
+    const outDir = dirname(resolve(options.simulation));
+    const pack = await packRepository({ root, outDir });
+    const result = await draftRegressionTest(root, pack, simulation, new SavantClient(savantConfigFromEnv()));
+    const path = join(outDir, "simulation.with-test.json");
+    await writeFile(path, JSON.stringify(result.simulation, null, 2), { flag: "wx" });
+    console.log("draft", path, result.usage);
+  });
 
 program
   .command("verify")

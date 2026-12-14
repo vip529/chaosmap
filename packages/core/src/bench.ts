@@ -1,3 +1,7 @@
+import { parsePackedSnapshot, type PackedSection } from "./snapshot";
+export { parsePackedSnapshot, type PackedSection } from "./snapshot";
+
+import { predecessorsOf } from "./cascade";
 import { faultBrief } from "./simulator";
 import MiniSearch from "minisearch";
 import { z } from "zod";
@@ -60,6 +64,7 @@ export interface BenchScenarioResult {
   reasoningLineRecall: number | null;
   guardReach: number | null;
   causalSupport: number | null;
+  transitionCounts: { forward: number; reverseOnly: number; unmapped: number };
   testVerification: "verified" | "unverified" | "pending";
   modelStatus: "measured" | "pending";
   retrievedFiles: string[];
@@ -87,11 +92,6 @@ export interface BenchResult {
   };
 }
 
-export interface PackedSection {
-  file: string;
-  text: string;
-}
-
 interface Chunk extends Ref {
   id: string;
   file: string;
@@ -99,30 +99,6 @@ interface Chunk extends Ref {
 }
 
 const CHUNK_LINES = 40;
-
-export function parsePackedSnapshot(snapshot: string): PackedSection[] {
-  const sections: PackedSection[] = [];
-  let current: { file: string; lines: string[] } | null = null;
-
-  function flush(): void {
-    if (!current) return;
-    sections.push({ file: current.file, text: current.lines.join("\n") });
-    current = null;
-  }
-
-  for (const line of snapshot.split("\n")) {
-    const match = /^=== FILE: (.+) \(L\d+-L\d+\) ===$/.exec(line);
-    if (match) {
-      flush();
-      current = { file: match[1] ?? "", lines: [] };
-      continue;
-    }
-    if (!current) continue;
-    current.lines.push(line.replace(/^\d+: ?/, ""));
-  }
-  flush();
-  return sections;
-}
 
 function chunkSection(section: PackedSection): Chunk[] {
   const lines = section.text.split("\n");
@@ -154,6 +130,7 @@ export interface BenchInput {
   expected: BenchExpectedFile;
   modelRefsByScenario?: Record<string, Ref[]>;
   modelCitedByScenario?: Record<string, string[]>;
+  modelHopsByScenario?: Record<string, Pick<SimulationResult["hops"][number], "hop" | "nodeId" | "predecessors">[]>;
   modelNodeIdsByScenario?: Record<string, string[]>;
   testStatusByScenario?: Record<string, "verified" | "unverified" | "pending">;
   topK?: number;
@@ -219,13 +196,22 @@ export function runBench(input: BenchInput): BenchResult {
 
     const nodeIds = input.modelNodeIdsByScenario?.[scenario.id];
     const edgePairs = new Set(input.chaosmap.edges.map((edge) => `${edge.from}->${edge.to}`));
-    const causalSupport =
-      nodeIds && nodeIds.length > 1
-        ? nodeIds
-            .slice(1)
-            .filter((nodeId, index) => edgePairs.has(`${nodeIds[index]}->${nodeId}`)).length /
-          (nodeIds.length - 1)
-        : null;
+    const hops = input.modelHopsByScenario?.[scenario.id] ??
+      (nodeIds ?? []).map((nodeId, i) => ({ nodeId, hop: i + 1 }));
+    const byHop = new Map(hops.map(hop => [hop.hop, hop.nodeId]));
+    const transitionCounts = { forward: 0, reverseOnly: 0, unmapped: 0 };
+    predecessorsOf(hops).forEach((parents, index) => {
+      const target = hops[index]?.nodeId;
+      for (const parent of parents) {
+        const from = byHop.get(parent);
+        if (edgePairs.has(`${from}->${target}`)) transitionCounts.forward++;
+        else if (edgePairs.has(`${target}->${from}`)) transitionCounts.reverseOnly++;
+        else transitionCounts.unmapped++;
+      }
+    });
+    const { forward, reverseOnly, unmapped } = transitionCounts;
+    const total = forward + reverseOnly + unmapped;
+    const causalSupport = total ? forward / total : null;
 
     return {
       id: scenario.id,
@@ -239,6 +225,7 @@ export function runBench(input: BenchInput): BenchResult {
       reasoningLineRecall: refs === undefined ? null : modelLineHits / rows.length,
       guardReach: guards.length === 0 || refs === undefined ? null : guardHits / guards.length,
       causalSupport,
+      transitionCounts,
       testVerification: input.testStatusByScenario?.[scenario.id] ?? "pending",
       modelStatus: modelSet === null ? "pending" : "measured",
       retrievedFiles,

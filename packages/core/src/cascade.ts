@@ -1,6 +1,6 @@
 import type { CascadeHop } from "./schemas";
 
-export function predecessorsOf(hops: CascadeHop[]): number[][] {
+export function predecessorsOf(hops: readonly Pick<CascadeHop, "hop" | "predecessors">[]): number[][] {
   return hops.map((hop, index) => {
     if (hop.predecessors && hop.predecessors.length > 0) {
       return [...new Set(hop.predecessors)].sort((a, b) => a - b);
@@ -12,7 +12,7 @@ export function predecessorsOf(hops: CascadeHop[]): number[][] {
 
 export interface CascadeIssue {
   hop: number;
-  kind: "unknown-predecessor" | "cycle" | "self-reference" | "duplicate-hop";
+  kind: "unknown-predecessor" | "cycle" | "self-reference" | "duplicate-hop" | "out-of-order" | "terminal-parent";
   message: string;
 }
 
@@ -28,6 +28,7 @@ export function validateCascade(hops: CascadeHop[]): CascadeIssue[] {
 
   const predecessors = predecessorsOf(hops);
   const numbers = new Set(hops.map((hop) => hop.hop));
+  const terminal = new Set(hops.filter(hop => hop.terminal).map(hop => hop.hop));
   hops.forEach((hop, index) => {
     for (const predecessor of predecessors[index] ?? []) {
       if (predecessor === hop.hop) {
@@ -42,6 +43,10 @@ export function validateCascade(hops: CascadeHop[]): CascadeIssue[] {
           kind: "unknown-predecessor",
           message: `hop ${hop.hop} follows unknown hop ${predecessor}`,
         });
+      } else if (predecessor > hop.hop) {
+        issues.push({ hop: hop.hop, kind: "out-of-order", message: "Predecessors must occur before their effects" });
+      } else if (terminal.has(predecessor)) {
+        issues.push({ hop: hop.hop, kind: "terminal-parent", message: `Step ${predecessor} cannot be terminal with successors` });
       }
     }
   });

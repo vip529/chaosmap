@@ -1,3 +1,4 @@
+import { parse } from "@babel/parser";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { GraphEdge, GraphNode, Ref } from "./schemas";
@@ -12,6 +13,33 @@ export interface RefEntry {
   id: string;
   kind: string;
   ref: Ref;
+}
+
+// A precise excerpt inside a named function can omit its declaration line.
+// Only trust complete, parsed function boundaries, never the nearest name above it.
+function enclosingFunction(lines: string[], ref: Ref, symbol: string): boolean {
+  if (!/\.[cm]?[jt]sx?$/.test(ref.file)) return false;
+  try {
+    const program = parse(lines.join("\n"), {
+      sourceType: "unambiguous",
+      plugins: /x$/.test(ref.file) ? ["typescript", "jsx"] : ["typescript"],
+    }).program;
+    return program.body.some(statement => {
+      const node = statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
+        ? statement.declaration : statement;
+      if (!node) return false;
+      if (node.type === "FunctionDeclaration" && node.id?.name === symbol && node.body.loc) {
+        return node.body.loc.start.line <= ref.startLine && node.body.loc.end.line >= ref.endLine;
+      }
+      if (node.type !== "VariableDeclaration") return false;
+      return node.declarations.some(({id, init}) =>
+        id.type === "Identifier" && id.name === symbol &&
+        (init?.type === "ArrowFunctionExpression" || init?.type === "FunctionExpression") &&
+        init.body.loc && init.body.loc.start.line <= ref.startLine && init.body.loc.end.line >= ref.endLine);
+    });
+  } catch {
+    return false;
+  }
 }
 
 export async function verifyRefList(root: string, entries: RefEntry[]): Promise<CitationIssue[]> {
@@ -49,7 +77,7 @@ export async function verifyRefList(root: string, entries: RefEntry[]): Promise<
     if (ref.symbol) {
       const symbol = ref.symbol;
       const slice = lines.slice(ref.startLine - 1, ref.endLine).join("\n");
-      if (!slice.includes(symbol)) {
+      if (!slice.includes(symbol) && !enclosingFunction(lines, ref, symbol)) {
         const foundAt = lines.findIndex((line) => line.includes(symbol));
         issues.push({
           id: entry.id,

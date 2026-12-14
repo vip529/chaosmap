@@ -68,3 +68,9 @@ docker rm -f <container>
 All containers created for this check were removed. Logs are in
 `.chaosmap/sandbox/results/` (local, untracked). Results are recorded in
 `sandbox/results.json`.
+
+## December 14 separate test generation
+
+The new database trace produced a standalone test. The initial draft reached the missed cleanup but declared the assertion code as its expected message, which Vitest did not print. A second draft used an explicit Vitest failure message. Both drafts used only the traced files and configuration as source context.
+
+The second draft ran unchanged in the network-disabled Docker image above, with Dub's pinned `bulkDeleteLinks` and `chunk` implementations. External services were mocked. A separate control confirmed two transaction calls, one completed delete and counter update, the expected second-batch timeout, and no cache eviction. The generated test failed on the declared assertion that cache entries for the first 100 links should be evicted. The verifier returned `TEST_VERIFIED`. This reproduces the missed cleanup under mocks. It does not establish production behavior or validate every predicted step.
