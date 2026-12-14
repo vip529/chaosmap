@@ -44,3 +44,25 @@ describe("offline replay", () => {
     expect(REPLAY_GRAPH.nodes.length).toBeGreaterThan(0);
   });
 });
+
+describe("bundled failure scenarios", () => {
+  it("offers three saved failures with one plain sentence per step", async () => {
+    const { REPLAY_SCENARIOS } = await import("./replay");
+    expect(REPLAY_SCENARIOS.map((scenario) => scenario.id)).toEqual([
+      "duplicate-webhook",
+      "db-timeout",
+      "redis-down",
+    ]);
+    for (const scenario of REPLAY_SCENARIOS) {
+      expect(scenario.consequences.length).toBe(scenario.hops.length);
+      expect(scenario.simulateTokens).toBeGreaterThan(1_000_000);
+      for (const hop of scenario.hops) {
+        expect(REPLAY_GRAPH.nodes.some((node) => node.id === hop.nodeId)).toBe(
+          true,
+        );
+        if (hop.ref?.file.includes("(ee)"))
+          expect(scenario.evidence[hop.nodeId]).toBeUndefined();
+      }
+    }
+  });
+});

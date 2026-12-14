@@ -1,0 +1,105 @@
+{
+  "id": "db-timeout",
+  "title": "Database timeout",
+  "question": "What happens if the database times out while old links are being deleted?",
+  "trigger": {
+    "kind": "fault",
+    "input": "A database transaction times out while the scheduled link retention job bulk deletes expired links. Trace the impact on that job.",
+    "startNode": "db:planetscale-mysql"
+  },
+  "consequences": [
+    "The database times out in the middle of a bulk delete.",
+    "That batch rolls back, so none of its links are deleted.",
+    "Links deleted earlier stay in the cache and keep redirecting.",
+    "Analytics still counts the deleted links.",
+    "The job fails and runs again later."
+  ],
+  "usage": {
+    "simulatePromptTokens": 4472973
+  },
+  "hops": [
+    {
+      "hop": 1,
+      "nodeId": "db:planetscale-mysql",
+      "severity": "HARD_CRASH",
+      "effect": "failure",
+      "guardCondition": "The interactive transaction has no maxWait/timeout override and is not wrapped in withPrismaRetry (which lists P2028 as retriable), so once lock waits exceed Prisma's default transaction timeout the transaction is aborted.",
+      "mechanism": "deleteLinksBatch runs Link.deleteMany plus the Project.totalLinks decrement inside prisma.$transaction, and under lock contention from the unbounded per-domain fan-out in the retention cron the transaction times out and throws P2028 out of the batch.",
+      "ref": {
+        "file": "apps/web/lib/api/links/bulk-delete-links.ts",
+        "startLine": 74,
+        "endLine": 97
+      }
+    },
+    {
+      "hop": 2,
+      "nodeId": "table:Link",
+      "severity": "HARD_CRASH",
+      "effect": "failure",
+      "guardCondition": "Prisma rolls back an interactive transaction as a unit, so the batch is all-or-nothing.",
+      "mechanism": "Because the transaction is atomic, the whole batch rolls back: none of the 100 Link rows are deleted and totalLinks is not decremented, so the failed batch's rows stay in place for the next run.",
+      "ref": {
+        "file": "apps/web/lib/api/links/bulk-delete-links.ts",
+        "startLine": 74,
+        "endLine": 81
+      }
+    },
+    {
+      "hop": 3,
+      "nodeId": "cache:link-cache",
+      "severity": "SILENT_CORRUPTION",
+      "effect": "failure",
+      "guardCondition": "At least one earlier batch committed in this invocation and a later batch threw, so line 46 is never reached instead of the loop completing.",
+      "mechanism": "The throw exits bulkDeleteLinks before the post-loop waitUntil block, so linkCache.deleteMany never runs for the batches already committed in this invocation and the Redis link cache keeps serving deleted links (redirects still work) until its 24-hour TTL expires.",
+      "ref": {
+        "file": "apps/web/lib/api/links/bulk-delete-links.ts",
+        "startLine": 46,
+        "endLine": 62
+      }
+    },
+    {
+      "hop": 4,
+      "nodeId": "external:tinybird",
+      "severity": "SILENT_CORRUPTION",
+      "effect": "failure",
+      "guardCondition": "Same early exit: recordLink(links, { deleted: true }) is in the skipped side-effect block.",
+      "mechanism": "recordLink with deleted:true is never sent for the committed batches, so dub_links_metadata keeps the deleted links and their analytics remain queryable.",
+      "ref": {
+        "file": "apps/web/lib/api/links/bulk-delete-links.ts",
+        "startLine": 53,
+        "endLine": 53
+      }
+    },
+    {
+      "hop": 5,
+      "nodeId": "queue:qstash",
+      "severity": "GRACEFUL_DEGRADE",
+      "effect": "retry",
+      "guardCondition": "The route's catch calls handleAndReturnErrorResponse, and a P2028 Prisma error maps to internal_server_error (500), which QStash retries.",
+      "mechanism": "The 500 on the QStash message triggers redelivery: the rerun re-enumerates domains and continues the deletions (idempotent by link ID), but it repeats the whole fan-out and, once retries are exhausted, the remaining backlog waits for the next 12-hour schedule.",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/cleanup/link-retention/route.ts",
+        "startLine": 51,
+        "endLine": 53
+      }
+    }
+  ],
+  "regressionTest": {
+    "filename": "tests/links/link-retention-transaction-timeout.chaosmap.test.ts",
+    "framework": "vitest",
+    "code": "import { Prisma } from \"@prisma/client\";\nimport { beforeEach, describe, expect, test, vi } from \"vitest\";\n\n// The retention job calls bulkDeleteLinks once per domain; each 100-link\n// batch runs in its own interactive transaction.\nconst mocks = vi.hoisted(() => ({\n  transaction: vi.fn(),\n  linkCacheDeleteMany: vi.fn(),\n  recordLink: vi.fn(),\n  storageDelete: vi.fn(),\n  waitUntil: vi.fn(),\n}));\n\nvi.mock(\"@/lib/prisma\", () => ({\n  prisma: { $transaction: mocks.transaction },\n}));\nvi.mock(\"@vercel/functions\", () => ({ waitUntil: mocks.waitUntil }));\nvi.mock(\"@/lib/storage\", () => ({ storage: { delete: mocks.storageDelete } }));\nvi.mock(\"@/lib/tinybird\", () => ({ recordLink: mocks.recordLink }));\nvi.mock(\"@/lib/api/links/cache\", () => ({\n  linkCache: { deleteMany: mocks.linkCacheDeleteMany },\n}));\n\nimport { bulkDeleteLinks } from \"@/lib/api/links/bulk-delete-links\";\n\nconst makeLink = (id: string) =>\n  ({\n    id,\n    projectId: \"ws_test\",\n    domain: \"dub.sh\",\n    key: id,\n    image: null,\n    tags: [],\n  }) as any;\n\nconst transactionTimeout = () =>\n  new Prisma.PrismaClientKnownRequestError(\n    \"Transaction API error: Transaction already closed: timed out\",\n    { code: \"P2028\", clientVersion: \"test\" },\n  );\n\ndescribe(\"bulkDeleteLinks under a database transaction timeout\", () => {\n  beforeEach(() => {\n    vi.clearAllMocks();\n  });\n\n  test(\"a timed-out batch drops cache and Tinybird propagation for committed batches\", async () => {\n    const links = Array.from({ length: 101 }, (_, i) => makeLink(`link_${i}`));\n\n    mocks.transaction\n      .mockResolvedValueOnce({ count: 100 }) // first batch commits\n      .mockRejectedValueOnce(transactionTimeout()); // second batch times out\n\n    await expect(bulkDeleteLinks(links)).rejects.toMatchObject({\n      code: \"P2028\",\n    });\n\n    expect(mocks.transaction).toHaveBeenCalledTimes(2);\n\n    // Regression: the links from the committed batch must still be propagated\n    // (Redis cache invalidation + Tinybird deletion) even when a later batch fails.\n    expect(mocks.linkCacheDeleteMany).toHaveBeenCalledTimes(1);\n    expect(mocks.recordLink).toHaveBeenCalledTimes(1);\n  });\n});",
+    "expectedFailure": "expected \"linkCacheDeleteMany\" to have been called 1 times, but got 0 times",
+    "targetRef": {
+      "file": "apps/web/lib/api/links/bulk-delete-links.ts",
+      "startLine": 36,
+      "endLine": 62
+    }
+  },
+  "evidence": {
+    "1": "74:   const { count: deletedCount } = await prisma.$transaction(async (tx) => {\n75:     const result = await tx.link.deleteMany({\n76:       where: {\n77:         id: {\n78:           in: linkIds,\n79:         },\n80:       },\n81:     });\n82: \n83:     if (result.count > 0 && workspaceId) {\n84:       await tx.project.update({\n85:         where: {\n86:           id: workspaceId,\n87:         },\n88:         data: {\n89:           totalLinks: {",
+    "2": "74:   const { count: deletedCount } = await prisma.$transaction(async (tx) => {\n75:     const result = await tx.link.deleteMany({\n76:       where: {\n77:         id: {\n78:           in: linkIds,\n79:         },\n80:       },\n81:     });",
+    "3": "46:   if (deletedCount > 0) {\n47:     waitUntil(\n48:       Promise.allSettled([\n49:         // Delete the links from Redis\n50:         linkCache.deleteMany(links),\n51: \n52:         // Record the links deletion in Tinybird\n53:         recordLink(links, { deleted: true }),\n54: \n55:         // For links that have an image, delete the image from R2\n56:         ...links.flatMap((link) => {\n57:           const key = getOwnedLinkImageKey(link.image, link.id);\n58:           return key ? [storage.delete({ key })] : [];\n59:         }),\n60:       ]),\n61:     );",
+    "4": "53:         recordLink(links, { deleted: true }),"
+  },
+  "source": "Saved ChaosMap run on dub @ d491d09, 2026-12-14. Excerpts capped at 16 lines; none from Commercial License directories."
+}

@@ -1,0 +1,63 @@
+{
+  "id": "redis-down",
+  "title": "Redis outage",
+  "question": "What happens if Redis stops responding?",
+  "trigger": {
+    "kind": "fault",
+    "input": "Redis stops responding while Dub records link metatags. Trace how the caller handles the outage.",
+    "startNode": "cache:upstash-redis"
+  },
+  "consequences": [
+    "Every Redis call fails, and nothing catches the error.",
+    "Link previews still load, but their view counts are silently lost."
+  ],
+  "usage": {
+    "simulatePromptTokens": 4472517
+  },
+  "hops": [
+    {
+      "hop": 1,
+      "nodeId": "cache:upstash-redis",
+      "severity": "HARD_CRASH",
+      "effect": "failure",
+      "guardCondition": "A command is issued against the Upstash REST endpoint (here ZINCRBY from recordMetatags); the client has no in-process fallback, retry or circuit breaker for the metatags zsets",
+      "mechanism": "The Upstash client is a thin REST wrapper, so when Redis stops responding every command rejects instead of returning a value, and nothing in the client catches the rejection.",
+      "ref": {
+        "file": "apps/web/lib/upstash/redis.ts",
+        "startLine": 4,
+        "endLine": 7,
+        "symbol": "redis"
+      }
+    },
+    {
+      "hop": 2,
+      "nodeId": "api:/links/metatags",
+      "severity": "GRACEFUL_DEGRADE",
+      "effect": "success",
+      "guardCondition": "getMetaTags has already produced title/description/image, and recordMetatags is handed to waitUntil, so the route returns its 200 response without awaiting the write; the route's try/catch cannot observe the background rejection",
+      "mechanism": "getMetaTags calls waitUntil(recordMetatags(...)) with no try/catch, so the HTTP response still succeeds with the scraped metatags while the Redis rejection becomes an unhandled rejection and the metatags zset counters are silently lost.",
+      "ref": {
+        "file": "apps/web/app/api/links/metatags/utils.ts",
+        "startLine": 179,
+        "endLine": 228,
+        "symbol": "getMetaTags"
+      }
+    }
+  ],
+  "regressionTest": {
+    "filename": "metatags-redis-outage.chaosmap.test.ts",
+    "framework": "vitest",
+    "code": "import { beforeEach, describe, expect, it, vi } from 'vitest';\nimport { getMetaTags } from '../../app/api/links/metatags/utils';\n\nconst mocks = vi.hoisted(() => {\n  const backgroundWrites: Promise<unknown>[] = [];\n  return {\n    backgroundWrites,\n    zincrby: vi.fn(),\n    waitUntil: vi.fn((promise: Promise<unknown>) => {\n      backgroundWrites.push(promise);\n      // a fire-and-forget runtime never awaits the promise\n      promise.catch(() => {});\n    }),\n    safeFetch: vi.fn(),\n  };\n});\n\nvi.mock('@vercel/functions', () => ({ waitUntil: mocks.waitUntil }));\nvi.mock('@/lib/api/safe-fetch', () => ({ safeFetch: mocks.safeFetch }));\nvi.mock('@/lib/upstash/redis', () => ({ redis: { zincrby: mocks.zincrby } }));\n\ndescribe('recordMetatags during a Redis outage', () => {\n  beforeEach(() => {\n    mocks.backgroundWrites.length = 0;\n    mocks.waitUntil.mockClear();\n    mocks.zincrby.mockReset();\n    mocks.zincrby.mockRejectedValue(new Error('Redis connection refused'));\n    mocks.safeFetch.mockResolvedValue(\n      new Response(\n        '<html><head><title>Launch</title><meta property=\"og:description\" content=\"Hello\" /></head></html>',\n      ),\n    );\n  });\n\n  it('returns the metatags but leaves the Redis write as an unhandled rejection', async () => {\n    const metatags = await getMetaTags('https://acme.com/launch');\n\n    expect(metatags.title).toBe('Launch');\n    expect(metatags.description).toBe('Hello');\n    expect(mocks.waitUntil).toHaveBeenCalledTimes(1);\n\n    const [settled] = await Promise.allSettled([mocks.backgroundWrites[0]]);\n\n    expect(\n      settled.status,\n      settled.status === 'rejected'\n        ? `recordMetatags rejection escaped waitUntil: ${String(settled.reason)}`\n        : undefined,\n    ).toBe('fulfilled');\n  });\n});",
+    "expectedFailure": "recordMetatags rejection escaped waitUntil: Error: Redis connection refused",
+    "targetRef": {
+      "file": "apps/web/app/api/links/metatags/utils.ts",
+      "startLine": 221,
+      "endLine": 221
+    }
+  },
+  "evidence": {
+    "1": "4: export const redis = new Redis({\n5:   url: process.env.UPSTASH_REDIS_REST_URL || \"\",\n6:   token: process.env.UPSTASH_REDIS_REST_TOKEN || \"\",\n7: });",
+    "2": "179: export const getMetaTags = async (url: string) => {\n180:   const html = await getHtml(url);\n181:   if (!html) {\n182:     // If we couldn't fetch the HTML (e.g., due to Cloudflare protection),\n183:     // generate fallback metadata from the URL\n184:     return generateFallbackMetadata(url);\n185:   }\n186: \n187:   const { metaTags, title: titleTag, linkTags } = getHeadChildNodes(html);\n188: \n189:   let object = {};\n190: \n191:   for (let k in metaTags) {\n192:     let { property, content } = metaTags[k];\n193: \n194:     // !object[property] \u2192 (meaning we're taking the first instance of a metatag and ignoring the rest)"
+  },
+  "source": "Saved ChaosMap run on dub @ d491d09, 2026-12-14. Excerpts capped at 16 lines; none from Commercial License directories."
+}

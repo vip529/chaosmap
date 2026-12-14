@@ -1,15 +1,15 @@
 @font-face {
-  font-family: "Bricolage Grotesque";
-  font-weight: 200 800;
+  font-family: "Geist";
+  font-weight: 100 900;
   font-display: swap;
-  src: url("/fonts/bricolage-grotesque.woff2") format("woff2");
+  src: url("/fonts/geist.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Public Sans";
+  font-family: "Geist Mono";
   font-weight: 100 900;
   font-display: swap;
-  src: url("/fonts/public-sans.woff2") format("woff2");
+  src: url("/fonts/geist-mono.woff2") format("woff2");
 }
 
 :root {
@@ -1063,8 +1063,9 @@ button {
   --amber: #ab5512;
   --coral: #bd3152;
   --ivory: #fff;
-  --sans: "Public Sans", system-ui, sans-serif;
-  --serif: "Bricolage Grotesque", var(--sans);
+  --sans: "Geist", system-ui, sans-serif;
+  --serif: var(--sans);
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --signal: #292b2a;
 }
 .app {
@@ -1135,7 +1136,7 @@ button {
 }
 .intro__title {
   font-weight: 650;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.04em;
   font-size: clamp(36px, 3.85vw, 64px);
 }
 .intro__line {
@@ -1322,7 +1323,7 @@ button {
 .evidence__title,
 .compare__title {
   font-weight: 650;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
 }
 .evidence__step,
 .evidence__ref,
@@ -1571,4 +1572,214 @@ button {
     gap: 6px;
     padding: 0 10px;
   }
+}
+
+.own__label {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 18px 0 6px;
+}
+.own__input {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 12px;
+  border: 1px solid #dddcd3;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+}
+
+
+.intro {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 26px;
+}
+.composer {
+  display: grid;
+  grid-template-columns: minmax(170px, 220px) 1fr auto;
+  align-items: end;
+  gap: 10px 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+.composer__field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.composer__label,
+.example__label {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.composer__select,
+.composer__input,
+.example__select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #d6d5cc;
+  border-radius: 10px;
+  background: #fbfbf8;
+  min-height: 46px;
+  padding: 0 14px;
+  width: 100%;
+}
+.composer__select,
+.example__select {
+  appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2372726a' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 13px center;
+  cursor: pointer;
+}
+.composer__input {
+  font-size: 16px;
+}
+.composer__select:focus-visible,
+.composer__input:focus-visible,
+.example__select:focus-visible {
+  outline: 2px solid #ff7026;
+  outline-offset: 1px;
+}
+.composer__go {
+  min-width: 112px;
+  justify-content: center;
+}
+.composer__go:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.composer__note {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.composer__note small {
+  flex-basis: 100%;
+  font: 12px var(--mono);
+  opacity: 0.8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.composer__pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff7026;
+  animation: composer-pulse 1.2s ease-in-out infinite;
+}
+@keyframes composer-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+.result-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+}
+.result-head .intro__text {
+  min-width: 0;
+}
+.project {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.example {
+  font-family: var(--sans);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.example__select {
+  font-family: var(--sans);
+  width: auto;
+  min-height: 36px;
+  font-size: 14px;
+  background-color: #fff;
+}
+.own__error {
+  margin: 0;
+  font-size: 14px;
+  color: #b4462c;
+}
+@media (max-width: 940px) {
+  .composer {
+    grid-template-columns: 1fr;
+  }
+  .composer__go {
+    width: 100%;
+  }
+  .result-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+}
+.own__input {
+  margin-bottom: 16px;
+}
+.own__error {
+  margin: -6px 0 14px;
+}
+.result-head .controls {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+.step-meter {
+  white-space: nowrap;
+}
+.result-head .intro__line {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 900px;
+}
+.add-repo {
+  display: grid;
+  padding: 28px 30px 30px;
+}
+.add-repo .compare__note {
+  margin: 10px 0 24px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.add-repo .own__label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.add-repo .own__input {
+  min-height: 48px;
+  margin-bottom: 0;
+}
+.add-repo .own__error {
+  margin: 10px 0 0;
+}
+.add-repo__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
 }
