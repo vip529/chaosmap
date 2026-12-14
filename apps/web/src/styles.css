@@ -652,6 +652,29 @@ button {
   font-size: 14px;
 }
 
+.evidence__state {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.evidence__state span {
+  color: var(--sea);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.evidence__state em {
+  color: var(--muted);
+  font-style: normal;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
 .evidence__copy {
   align-self: flex-start;
   border: 1px solid var(--line);

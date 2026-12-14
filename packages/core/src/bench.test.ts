@@ -107,6 +107,53 @@ describe("parsePackedSnapshot", () => {
   });
 });
 
+describe("causal support and guards", () => {
+  const scenario = expected.scenarios[0]!;
+
+  it("scores causal support from directed graph edges", () => {
+    const withGuards: BenchExpectedFile = {
+      ...expected,
+      scenarios: [
+        {
+          ...scenario,
+          guards: [{ file: "src/a.ts", startLine: 1, endLine: 2, reason: "guard lives here" }],
+        },
+      ],
+    };
+    const input = {
+      chaosmap,
+      snapshot,
+      expected: withGuards,
+      modelRefsByScenario: { s1: [{ file: "src/a.ts", startLine: 1, endLine: 2 }] },
+      modelNodeIdsByScenario: { s1: ["api:a", "api:a"] },
+      testStatusByScenario: { s1: "verified" as const },
+      topK: 5,
+    };
+    const unsupported = runBench(input);
+    expect(unsupported.scenarios[0]?.causalSupport).toBe(0);
+    expect(unsupported.scenarios[0]?.guardRecall).toBe(1);
+    expect(unsupported.scenarios[0]?.testVerification).toBe("verified");
+    expect(unsupported.scenarios[0]?.reasoningLineRecall).toBe(1);
+
+    const supported = runBench({
+      ...input,
+      chaosmap: {
+        ...chaosmap,
+        edges: [
+          {
+            id: "e1",
+            from: "api:a",
+            to: "api:a",
+            kind: "calls",
+            ref: { file: "src/a.ts", startLine: 1, endLine: 2 },
+          },
+        ],
+      },
+    });
+    expect(supported.scenarios[0]?.causalSupport).toBe(1);
+  });
+});
+
 describe("scoped simulations", () => {
   it("sends the same brief to search and simulation without a worked answer", async () => {
     const { buildSimulatePrompt, startIssue } = await import("./simulator");

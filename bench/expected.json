@@ -34,6 +34,20 @@
           "reason": "Failure counts are keyed by webhook id, so duplicate deliveries inflate the disable threshold."
         }
       ],
+      "guards": [
+        {
+          "file": "apps/web/lib/webhook/qstash.ts",
+          "startLine": 92,
+          "endLine": 94,
+          "reason": "The outbound publish has no deduplication guard."
+        },
+        {
+          "file": "apps/web/app/api/webhooks/callback/route.ts",
+          "startLine": 62,
+          "endLine": 82,
+          "reason": "The callback has no event-id idempotency guard."
+        }
+      ],
       "startNode": "queue:qstash"
     },
     {
@@ -69,6 +83,20 @@
           "reason": "The caller is fire-and-forget through waitUntil, so failures surface asynchronously."
         }
       ],
+      "guards": [
+        {
+          "file": "apps/web/lib/upstash/redis.ts",
+          "startLine": 25,
+          "endLine": 31,
+          "reason": "The global Redis client has an explicit timeout guard."
+        },
+        {
+          "file": "apps/web/lib/upstash/record-metatags.ts",
+          "startLine": 8,
+          "endLine": 21,
+          "reason": "The metatags consumer has no try/catch guard."
+        }
+      ],
       "startNode": "cache:upstash-redis"
     },
     {
@@ -95,6 +123,14 @@
           "endLine": 104,
           "symbol": "bulkDeleteLinks",
           "reason": "The cron loop calls the transaction per batch, so a slow database stalls the worker."
+        }
+      ],
+      "guards": [
+        {
+          "file": "apps/web/lib/api/links/bulk-delete-links.ts",
+          "startLine": 74,
+          "endLine": 100,
+          "reason": "The transaction has no timeout or maxWait guard."
         }
       ],
       "startNode": "db:planetscale-mysql"

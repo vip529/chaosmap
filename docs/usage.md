@@ -2,6 +2,8 @@
 
 From the ChaosMap root, run `npm ci` and set `SUBQ_API_KEY` in `.env`. Live commands send repository contents to SubQ and can incur charges. Only use code you have permission to share.
 
+API errors are classified. 401 or 403 means the key was rejected. 402 means a billing or credit problem and stops immediately. 429 means rate limiting and is retried with backoff; it never implies a zero balance. Timeouts, network errors and 5xx downtime are retried with backoff too.
+
 Replace `/path/to/repo` with a local Git checkout. Use the same output directory for both commands.
 
 ```bash
@@ -13,21 +15,23 @@ Inspect the predicted steps and proposed test in `.chaosmap/example/simulation.j
 
 ## Verify a prediction
 
-Review the generated test and use an isolated, disposable environment. This command executes code without a sandbox.
+Review the generated test first. Verification copies the repository into a disposable directory, keeps only a small allowlisted environment (no API keys), blocks network access inside the test process, and requires a passing control test before any generated result is trusted. It is not a full sandbox, so only point it at code you trust.
 
 ```bash
 npx tsx packages/cli/src/index.ts verify /path/to/repo --simulation .chaosmap/example/simulation.json
 ```
 
-- `TEST_VERIFIED`: the test failed, and the output contains the `expectedFailure` string declared with the test.
+- `TEST_VERIFIED`: the test failed, and the output contains the `expectedFailure` string declared with the test. The control test must also have passed.
 - `UNEXPECTED_PASS`: the test passed, so the failure was not reproduced.
-- `UNVERIFIED`: no expected failure declared, a different error, a timeout, or a process error. This path fails closed.
+- `UNVERIFIED`: no expected failure declared, a different error, a timeout, a failed control, or a process error. This path fails closed.
 
 ## Compare results
 
-[Scenario expectations](../bench/expected.json) list files and line ranges chosen by hand for the pinned Dub revision. They still need independent review. Retrieval coverage measures which expected files appear in the top 12 BM25 matches. Reasoning coverage measures which appear in the predicted chain. Neither score establishes causality.
+[Scenario expectations](../bench/expected.json) list files and line ranges chosen by hand for the pinned Dub revision. They still need independent review. Retrieval coverage measures which expected files appear in the top 12 BM25 matches. Reasoning coverage measures which appear in the predicted chain. Line overlap requires both the file and the line range to match. Causal support measures how many consecutive predicted steps follow a directed edge in the map. Guard checks measure whether the predicted chain reaches the source lines for known guards or missing guards. None of these scores establishes that the predicted effect occurred.
 
 Only the duplicate webhook has a saved prediction. Redis and database failures are pending.
+
+The combined historical baseline is in [benchmarks](benchmarks.md) and `bench/results-combined.json`. It is re-scored with the current expectations, and all three runs are saved artifacts, not fresh model calls.
 
 ## Development checks
 

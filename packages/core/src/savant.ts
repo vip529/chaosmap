@@ -10,6 +10,7 @@ export interface SavantConfig {
   model?: string;
   timeoutMs?: number;
   maxRetries?: number;
+  retryBaseMs?: number;
 }
 
 export interface ChatMessage {
@@ -33,6 +34,106 @@ export interface CompletionOptions {
   temperature?: number;
   maxTokens?: number;
   signal?: AbortSignal;
+}
+
+export type SavantErrorKind =
+  | "auth"
+  | "billing"
+  | "rate_limit"
+  | "timeout"
+  | "downtime"
+  | "network"
+  | "unknown";
+
+export class SavantApiError extends Error {
+  readonly kind: SavantErrorKind;
+  readonly status: number | undefined;
+  readonly retryAfterMs: number | undefined;
+
+  constructor(
+    kind: SavantErrorKind,
+    message: string,
+    options: { status?: number; retryAfterMs?: number; cause?: unknown } = {},
+  ) {
+    super(message, { cause: options.cause });
+    this.name = "SavantApiError";
+    this.kind = kind;
+    this.status = options.status;
+    this.retryAfterMs = options.retryAfterMs;
+  }
+
+  get retryable(): boolean {
+    return (
+      this.kind === "rate_limit" ||
+      this.kind === "downtime" ||
+      this.kind === "timeout" ||
+      this.kind === "network"
+    );
+  }
+}
+
+function retryAfterMs(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
+}
+
+export function classifySavantError(
+  status: number,
+  body: string,
+  retryAfter: string | null,
+): SavantApiError {
+  const after = retryAfterMs(retryAfter);
+  if (status === 401 || status === 403) {
+    return new SavantApiError(
+      "auth",
+      `Savant rejected the API key (${status}). Check SUBQ_API_KEY in .env.`,
+      { status },
+    );
+  }
+  if (status === 402) {
+    return new SavantApiError(
+      "billing",
+      `Savant reported a billing or credit problem (${status}). Check the SubQ plan or credits. This run stopped.`,
+      { status },
+    );
+  }
+  if (status === 429) {
+    return new SavantApiError("rate_limit", "Savant is rate limiting this key (429). Backing off and retrying.", {
+      status,
+      ...(after === undefined ? {} : { retryAfterMs: after }),
+    });
+  }
+  if (status === 408 || status === 504) {
+    return new SavantApiError("timeout", `Savant timed out (${status}). Retrying.`, { status });
+  }
+  if (status >= 500) {
+    return new SavantApiError("downtime", `Savant is unavailable (${status}). Retrying with backoff.`, {
+      status,
+    });
+  }
+  return new SavantApiError("unknown", `Savant API error ${status}: ${body.slice(0, 200)}`, { status });
+}
+
+function normalizeError(error: unknown): unknown {
+  if (error instanceof SavantApiError) return error;
+  if (error instanceof Error) {
+    if (error.name === "TimeoutError" || error.name === "AbortError") {
+      return new SavantApiError(
+        "timeout",
+        "Savant did not answer before the timeout. Retrying may repeat work.",
+        { cause: error },
+      );
+    }
+    if (error instanceof TypeError) {
+      return new SavantApiError("network", "Could not reach Savant. Check the connection and retry.", {
+        cause: error,
+      });
+    }
+  }
+  return error;
 }
 
 const UsageSchema = z.object({
@@ -71,8 +172,6 @@ const StreamChunkSchema = z.object({
   usage: UsageSchema.optional(),
 });
 
-class RetryableError extends Error {}
-
 export function savantConfigFromEnv(env: NodeJS.ProcessEnv = process.env): SavantConfig {
   const apiKey = env.SUBQ_API_KEY;
   if (!apiKey) {
@@ -105,6 +204,7 @@ export class SavantClient {
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
   private readonly maxRetries: number;
+  private readonly retryBaseMs: number;
 
   constructor(config: SavantConfig) {
     this.apiKey = config.apiKey;
@@ -112,6 +212,7 @@ export class SavantClient {
     this.model = config.model ?? DEFAULT_MODEL;
     this.timeoutMs = config.timeoutMs ?? 600_000;
     this.maxRetries = config.maxRetries ?? 3;
+    this.retryBaseMs = config.retryBaseMs ?? 1500;
   }
 
   async complete(messages: ChatMessage[], options: CompletionOptions = {}): Promise<SavantResponse> {
@@ -127,15 +228,15 @@ export class SavantClient {
     for (let attempt = 0; attempt <= this.maxRetries; attempt += 1) {
       try {
         return await this.request(body, options);
-      } catch (error) {
+      } catch (rawError) {
+        const error = normalizeError(rawError);
         lastError = error;
-        const retryable = error instanceof RetryableError || error instanceof TypeError;
-        if (!retryable || attempt === this.maxRetries) {
-          throw error instanceof Error && error.cause
-            ? new Error(`${error.message} (${String(error.cause)})`)
-            : error;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 1500 * 2 ** attempt));
+        const retryable = error instanceof SavantApiError && error.retryable;
+        if (!retryable || attempt === this.maxRetries) throw error;
+        const delay =
+          (error instanceof SavantApiError ? error.retryAfterMs : undefined) ??
+          this.retryBaseMs * 2 ** attempt;
+        await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }
     throw lastError;
@@ -152,11 +253,12 @@ export class SavantClient {
       signal: options.signal ?? AbortSignal.timeout(this.timeoutMs),
     });
 
-    if (response.status === 429 || response.status >= 500) {
-      throw new RetryableError(`Savant API error ${response.status}: ${await response.text()}`);
-    }
     if (!response.ok) {
-      throw new Error(`Savant API error ${response.status}: ${await response.text()}`);
+      throw classifySavantError(
+        response.status,
+        await response.text(),
+        response.headers.get("retry-after"),
+      );
     }
 
     const contentType = response.headers.get("content-type") ?? "";
@@ -227,7 +329,9 @@ export class SavantClient {
     }
     const result = schema.safeParse(parsed);
     if (!result.success) {
-      throw new Error(`Savant JSON failed schema validation:\n${JSON.stringify(result.error.issues, null, 2)}`);
+      throw new Error(
+        `Savant JSON failed schema validation:\n${JSON.stringify(result.error.issues, null, 2)}`,
+      );
     }
     return { data: result.data, response };
   }

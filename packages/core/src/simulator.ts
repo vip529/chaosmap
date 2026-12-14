@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { verifyRefList } from "./citations";
+import { evidenceForHops } from "./evidence";
 import { packRepository, type PackResult } from "./packer";
 import {
   CascadeHopSchema,
@@ -92,8 +93,13 @@ Trace the cascading failure hop by hop, starting from the first component the tr
 For every hop:
 - "nodeId" MUST be an id that exists in the architecture graph above.
 - "severity" is HARD_CRASH, SILENT_CORRUPTION or GRACEFUL_DEGRADE.
+- "effect" is one of failure, success, retry, recovery, guard, reset.
+- "guardCondition" is the condition that must hold for this transition, when one exists.
 - "mechanism" is one plain-English sentence describing how the failure propagates.
 - "ref" is the exact file and line range that proves the mechanism, using the line numbers from the snapshot.
+
+Each hop after the first must follow a directed edge in the architecture graph. If there is no edge, do not invent the jump.
+Distinguish a retry from a failure, a recovery from a success, and a reset from an early return. Do not describe a path the code does not take.
 
 Explicitly check for: missing try/catch, missing timeouts, missing idempotency keys, and schema mismatches between files that use different variable names for the same payload.
 
@@ -101,8 +107,8 @@ Also write a runnable Vitest regression test that reproduces the highest-severit
 
 Return ONLY JSON:
 {
-  "hops": [{ "hop": 1, "nodeId": "...", "severity": "...", "mechanism": "...", "ref": { "file": "...", "startLine": 1, "endLine": 2, "symbol": "optional" } }],
-  "regressionTest": { "filename": "*.chaosmap.test.ts", "framework": "vitest", "code": "...", "targetRef": { "file": "...", "startLine": 1, "endLine": 2 } }
+  "hops": [{ "hop": 1, "nodeId": "...", "severity": "...", "effect": "failure", "guardCondition": "optional", "mechanism": "...", "ref": { "file": "...", "startLine": 1, "endLine": 2, "symbol": "optional" } }],
+  "regressionTest": { "filename": "*.chaosmap.test.ts", "framework": "vitest", "code": "...", "expectedFailure": "the assertion text the test should produce", "targetRef": { "file": "...", "startLine": 1, "endLine": 2 } }
 }
 No prose, no markdown fences.
 
@@ -189,14 +195,23 @@ export async function simulateRepository(options: SimulateOptions): Promise<Simu
     }
 
     const issues: string[] = [];
+    const causalWarnings: string[] = [];
     const issue = startIssue(startNode, payload.hops[0]?.nodeId);
     if (issue) issues.push(issue);
+    const edgePairs = new Set(options.chaosmap.edges.map((edge) => `${edge.from}->${edge.to}`));
     for (const [index, hop] of payload.hops.entries()) {
       if (hop.hop !== index + 1) issues.push("Number hops consecutively from 1.");
       if (!nodeIds.has(hop.nodeId)) {
         issues.push(`hop ${hop.hop}: nodeId "${hop.nodeId}" does not exist in the architecture graph`);
       }
+      const previous = payload.hops[index - 1];
+      if (previous && !edgePairs.has(`${previous.nodeId}->${hop.nodeId}`)) {
+        causalWarnings.push(
+          `hop ${hop.hop}: unsupported causal jump from ${previous.nodeId} to ${hop.nodeId} (no directed edge in the chaos map)`,
+        );
+      }
     }
+    for (const warning of causalWarnings) log(`causal warning: ${warning}`);
 
     if (payload.regressionTest?.framework !== "vitest") {
       issues.push("regressionTest.framework must be vitest");
@@ -229,6 +244,7 @@ export async function simulateRepository(options: SimulateOptions): Promise<Simu
       chaosmapCommit: options.chaosmap.repo.commitSha,
       trigger: options.trigger,
       hops: payload.hops,
+      evidence: evidenceForHops(options.chaosmap, payload.hops, { citationsVerified: true }),
       ...(payload.regressionTest === undefined ? {} : { regressionTest: payload.regressionTest }),
     });
 
@@ -242,6 +258,7 @@ export async function simulateRepository(options: SimulateOptions): Promise<Simu
           usage,
           hops: simulation.hops.length,
           severities: simulation.hops.map((hop) => hop.severity),
+          causalWarnings,
           hasRegressionTest: simulation.regressionTest !== undefined,
         },
         null,

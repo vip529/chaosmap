@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import "dotenv/config";
 import { readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, resolve, dirname } from "node:path";
 import { Command } from "commander";
 import {
   BenchExpectedFileSchema,
@@ -16,7 +16,7 @@ import {
   SavantClient,
   simulateRepository,
   SimulationResultSchema,
-  verifyRegressionTest,
+  verifyInIsolation,
   type PackResult,
   type SimulationTrigger,
 } from "@chaosmap/core";
@@ -73,7 +73,7 @@ program
       const client = new SavantClient({
         ...savantConfigFromEnv(),
         timeoutMs: 30 * 60_000,
-        maxRetries: 1,
+        maxRetries: 3,
       });
       const result = await mapRepository({
         root: resolve(repoPath),
@@ -138,7 +138,7 @@ program
       const client = new SavantClient({
         ...savantConfigFromEnv(),
         timeoutMs: 30 * 60_000,
-        maxRetries: 1,
+        maxRetries: 3,
       });
       const result = await simulateRepository({
         root,
@@ -195,12 +195,24 @@ program
       );
 
       let modelRefsByScenario: Record<string, Ref[]> | undefined;
+      let modelNodeIdsByScenario: Record<string, string[]> | undefined;
+      let testStatusByScenario: Record<string, "verified" | "unverified" | "pending"> | undefined;
       try {
-        const simulation = SimulationResultSchema.parse(
-          await readJsonFile(options.simulation ?? join(outDir, "simulation.json")),
-        );
+        const simulationPath = options.simulation ?? join(outDir, "simulation.json");
+        const simulation = SimulationResultSchema.parse(await readJsonFile(simulationPath));
         const scenario = scenarioForSimulation(expected, simulation);
         modelRefsByScenario = { [scenario.id]: simulation.hops.map(hop => hop.ref) };
+        modelNodeIdsByScenario = { [scenario.id]: simulation.hops.map(hop => hop.nodeId) };
+        try {
+          const verification = (await readJsonFile(join(dirname(simulationPath), "verify.json"))) as {
+            status?: string;
+          };
+          testStatusByScenario = {
+            [scenario.id]: verification.status === "TEST_VERIFIED" ? "verified" : "unverified",
+          };
+        } catch {
+          testStatusByScenario = { [scenario.id]: "pending" };
+        }
       } catch (error) {
         if (options.simulation || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
         console.log("no saved simulation: reasoning accuracy is pending");
@@ -211,6 +223,8 @@ program
         snapshot,
         expected,
         ...(modelRefsByScenario === undefined ? {} : { modelRefsByScenario }),
+        ...(modelNodeIdsByScenario === undefined ? {} : { modelNodeIdsByScenario }),
+        ...(testStatusByScenario === undefined ? {} : { testStatusByScenario }),
         ...(options.topK === undefined ? {} : { topK: options.topK }),
       });
       const benchmarkPath = join(outDir, "benchmark.json");
@@ -226,6 +240,15 @@ program
         const lines = scenario.expected.filter(row => row.ragLineOverlap).length;
         const modelLines = scenario.expected.filter(row => row.modelLineOverlap).length;
         console.log(`line hits   search ${lines}/${scenario.expected.length}, model ${scenario.modelStatus === "pending" ? "pending" : modelLines + "/" + scenario.expected.length}`);
+        console.log(
+          `causal      ${scenario.causalSupport === null ? "pending" : percent(scenario.causalSupport)} of transitions supported by a graph edge`,
+        );
+        if (scenario.guards.length > 0) {
+          console.log(
+            `guards      ${scenario.guardRecall === null ? "pending" : `${scenario.guards.filter(row => row.modelLineOverlap).length}/${scenario.guards.length}`}`,
+          );
+        }
+        console.log(`test        ${scenario.testVerification}`);
         for (const row of scenario.expected) {
           const rag = row.ragRetrieved ? "rag:hit " : "rag:miss";
           const model =
@@ -266,7 +289,7 @@ program
         timeoutMs: 10 * 60_000,
         maxRetries: 1,
       });
-      const result = await verifyRegressionTest({
+      const result = await verifyInIsolation({
         root,
         simulation,
         client,
@@ -276,8 +299,23 @@ program
       });
       console.log(`status      ${result.status}`);
       console.log(`reason      ${result.reason}`);
+      console.log(`controls    passing:${result.controls.passing} failing:${result.controls.failing}`);
+      console.log(`isolation   ${result.workdirRemoved ? "removed" : "kept"}`);
       console.log(`attempts    ${result.attempts}`);
       console.log(`test        ${result.filename}`);
+      await writeFile(
+        join(dirname(simulationPath), "verify.json"),
+        JSON.stringify(
+          {
+            status: result.status,
+            reason: result.reason,
+            controls: result.controls,
+            filename: result.filename,
+          },
+          null,
+          2,
+        ),
+      );
       console.log("output");
       console.log(result.output.slice(0, 4000));
     },

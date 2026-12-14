@@ -509,6 +509,7 @@ function EvidencePanel({
   code,
   testCode,
   consequenceText,
+  evidenceState,
   onClose,
 }: {
   hop: Hop;
@@ -516,6 +517,7 @@ function EvidencePanel({
   code: string;
   testCode: string | null;
   consequenceText: string;
+  evidenceState: { label: string; detail: string } | undefined;
   onClose: () => void;
 }) {
   return (
@@ -536,6 +538,12 @@ function EvidencePanel({
         {hop.ref ? `${hop.ref.file}:${hop.ref.startLine}-${hop.ref.endLine}` : "No saved location"}
       </div>
       <Outcome severity={hop.severity} />
+      {evidenceState ? (
+        <div className="evidence__state">
+          <span>{evidenceState.label}</span>
+          <em>{evidenceState.detail}</em>
+        </div>
+      ) : null}
       <p className="evidence__consequence">{consequenceText}</p>
       {code ? (
         <pre className="source-lines">{code}</pre>
@@ -691,6 +699,24 @@ export default function App() {
     : undefined;
   const activeHop = activeStep > 0 ? hopAt(activeStep) : undefined;
   const evidenceCode = sourceExcerpt ?? (selectedHop ? evidence[selectedHop.nodeId] : undefined) ?? "";
+
+  const stepStates = useMemo(() => {
+    const edges = new Set(graph.edges.map((edge) => `${edge.from}->${edge.to}`));
+    const map = new Map<number, { label: string; detail: string }>();
+    hops.forEach((hop, index) => {
+      const previous = hops[index - 1];
+      const connected = index === 0 || (previous ? edges.has(`${previous.nodeId}->${hop.nodeId}`) : false);
+      const hasExcerpt = Boolean(evidence[hop.nodeId]);
+      const label = connected && hasExcerpt ? "Source-supported" : "Predicted";
+      const detail = !connected
+        ? "No directed graph edge from the previous step."
+        : hasExcerpt
+          ? "A directed edge and saved source lines back this step."
+          : "No saved source lines for this step.";
+      map.set(hop.hop, { label, detail });
+    });
+    return map;
+  }, [graph, hops, evidence]);
 
   useEffect(() => {
     if (!playing) return;
@@ -950,6 +976,7 @@ export default function App() {
           code={evidenceCode}
           testCode={testCode}
           consequenceText={stepConsequence(selectedHop, consequences)}
+          evidenceState={stepStates.get(selectedHop.hop)}
           onClose={() => setSelectedStep(null)}
         />
       ) : null}

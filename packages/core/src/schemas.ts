@@ -69,12 +69,35 @@ export const ChaosMapSchema = z.object({
 
 export const SeveritySchema = z.enum(["HARD_CRASH", "SILENT_CORRUPTION", "GRACEFUL_DEGRADE"]);
 
+export const CascadeEffectSchema = z.enum([
+  "failure",
+  "success",
+  "retry",
+  "recovery",
+  "guard",
+  "reset",
+]);
+
 export const CascadeHopSchema = z.object({
   hop: z.number().int().positive(),
   nodeId: z.string().min(1),
   severity: SeveritySchema,
+  effect: CascadeEffectSchema.optional(),
+  guardCondition: z.string().min(1).optional(),
   mechanism: z.string().min(1),
   ref: RefSchema,
+});
+
+export const EvidenceStateSchema = z.enum([
+  "predicted",
+  "source_supported",
+  "experimentally_verified",
+]);
+
+export const StepEvidenceSchema = z.object({
+  hop: z.number().int().positive(),
+  state: EvidenceStateSchema,
+  reasons: z.array(z.string().min(1)),
 });
 
 export const SimulationResultSchema = z.object({
@@ -86,6 +109,7 @@ export const SimulationResultSchema = z.object({
     startNode: z.string().min(1).optional(),
   }),
   hops: z.array(CascadeHopSchema).min(1),
+  evidence: z.array(StepEvidenceSchema).optional(),
   regressionTest: z
     .object({
       filename: z.string().min(1),
@@ -104,5 +128,8 @@ export type GraphNode = z.infer<typeof GraphNodeSchema>;
 export type GraphEdge = z.infer<typeof GraphEdgeSchema>;
 export type ChaosMap = z.infer<typeof ChaosMapSchema>;
 export type Severity = z.infer<typeof SeveritySchema>;
+export type CascadeEffect = z.infer<typeof CascadeEffectSchema>;
 export type CascadeHop = z.infer<typeof CascadeHopSchema>;
+export type EvidenceState = z.infer<typeof EvidenceStateSchema>;
+export type StepEvidence = z.infer<typeof StepEvidenceSchema>;
 export type SimulationResult = z.infer<typeof SimulationResultSchema>;

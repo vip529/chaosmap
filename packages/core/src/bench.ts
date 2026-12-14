@@ -17,6 +17,7 @@ export const BenchScenarioSchema = z.object({
   query: z.string().min(1).optional(),
   startNode: z.string().min(1).optional(),
   expected: z.array(ExpectedOutcomeSchema).min(1),
+  guards: z.array(ExpectedOutcomeSchema).optional(),
 });
 
 export const BenchExpectedFileSchema = z.object({
@@ -42,13 +43,24 @@ export interface ScenarioOutcomeRow extends ExpectedOutcome {
   modelLineOverlap: boolean | null;
 }
 
+export interface GuardRow extends ExpectedOutcome {
+  ragLineOverlap: boolean;
+  modelLineOverlap: boolean | null;
+}
+
 export interface BenchScenarioResult {
   id: string;
   trigger: string;
   query: string;
   expected: ScenarioOutcomeRow[];
+  guards: GuardRow[];
   retrievalRecall: number;
   reasoningRecall: number | null;
+  retrievalLineRecall: number;
+  reasoningLineRecall: number | null;
+  guardRecall: number | null;
+  causalSupport: number | null;
+  testVerification: "verified" | "unverified" | "pending";
   modelStatus: "measured" | "pending";
   retrievedFiles: string[];
 }
@@ -69,6 +81,9 @@ export interface BenchResult {
     measuredScenarios: number;
     avgRetrievalRecall: number;
     avgReasoningRecall: number | null;
+    avgRetrievalLineRecall: number;
+    avgReasoningLineRecall: number | null;
+    avgCausalSupport: number | null;
   };
 }
 
@@ -139,6 +154,8 @@ export interface BenchInput {
   expected: BenchExpectedFile;
   modelRefsByScenario?: Record<string, Ref[]>;
   modelCitedByScenario?: Record<string, string[]>;
+  modelNodeIdsByScenario?: Record<string, string[]>;
+  testStatusByScenario?: Record<string, "verified" | "unverified" | "pending">;
   topK?: number;
 }
 
@@ -188,16 +205,41 @@ export function runBench(input: BenchInput): BenchResult {
       modelCited: modelSet === null ? null : modelSet.has(item.file),
     }));
 
+    const guards: GuardRow[] = (scenario.guards ?? []).map((item) => ({
+      ...item,
+      ragLineOverlap: results.some(hit => overlaps(byId.get(String(hit.id))!, item)),
+      modelLineOverlap: refs?.some(ref => overlaps(ref, item)) ?? null,
+    }));
+
     const retrievalHits = rows.filter((row) => row.ragRetrieved).length;
     const modelHits = rows.filter((row) => row.modelCited === true).length;
+    const retrievalLineHits = rows.filter((row) => row.ragLineOverlap).length;
+    const modelLineHits = rows.filter((row) => row.modelLineOverlap === true).length;
+    const guardHits = guards.filter((row) => row.modelLineOverlap === true).length;
+
+    const nodeIds = input.modelNodeIdsByScenario?.[scenario.id];
+    const edgePairs = new Set(input.chaosmap.edges.map((edge) => `${edge.from}->${edge.to}`));
+    const causalSupport =
+      nodeIds && nodeIds.length > 1
+        ? nodeIds
+            .slice(1)
+            .filter((nodeId, index) => edgePairs.has(`${nodeIds[index]}->${nodeId}`)).length /
+          (nodeIds.length - 1)
+        : null;
 
     return {
       id: scenario.id,
       trigger: scenario.trigger,
       query,
       expected: rows,
+      guards,
       retrievalRecall: retrievalHits / rows.length,
       reasoningRecall: modelSet === null ? null : modelHits / rows.length,
+      retrievalLineRecall: retrievalLineHits / rows.length,
+      reasoningLineRecall: refs === undefined ? null : modelLineHits / rows.length,
+      guardRecall: guards.length === 0 || refs === undefined ? null : guardHits / guards.length,
+      causalSupport,
+      testVerification: input.testStatusByScenario?.[scenario.id] ?? "pending",
       modelStatus: modelSet === null ? "pending" : "measured",
       retrievedFiles,
     };
@@ -224,6 +266,20 @@ export function runBench(input: BenchInput): BenchResult {
         average(
           measured
             .map((scenario) => scenario.reasoningRecall)
+            .filter((value): value is number => value !== null),
+        ) ?? null,
+      avgRetrievalLineRecall:
+        average(scenarios.map((scenario) => scenario.retrievalLineRecall)) ?? 0,
+      avgReasoningLineRecall:
+        average(
+          scenarios
+            .map((scenario) => scenario.reasoningLineRecall)
+            .filter((value): value is number => value !== null),
+        ) ?? null,
+      avgCausalSupport:
+        average(
+          scenarios
+            .map((scenario) => scenario.causalSupport)
             .filter((value): value is number => value !== null),
         ) ?? null,
     },

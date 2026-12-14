@@ -1,0 +1,275 @@
+{
+  "note": "Historical saved runs, re-scored with the current expectations. Model output is not ground truth. Ground truth is pending owner review.",
+  "commitSha": "d491d094ff6d0285916338ce9df27a21690df4e8",
+  "generatedAt": "2026-12-14T03:41:40.298Z",
+  "scenarios": [
+    {
+      "id": "duplicate-webhook",
+      "trigger": "Dub sends the same outgoing customer webhook twice through QStash. Trace its delivery and failure handling.",
+      "query": "Dub sends the same outgoing customer webhook twice through QStash. Trace its delivery and failure handling. Start at queue:qstash.",
+      "expected": [
+        {
+          "file": "apps/web/lib/webhook/qstash.ts",
+          "startLine": 92,
+          "endLine": 94,
+          "symbol": "Add deduplicationId",
+          "reason": "The QStash publish path leaves deduplicationId as a TODO, so retried deliveries are not collapsed.",
+          "ragRetrieved": true,
+          "ragLineOverlap": true,
+          "modelLineOverlap": true,
+          "modelCited": true
+        },
+        {
+          "file": "apps/web/app/api/webhooks/callback/route.ts",
+          "startLine": 62,
+          "endLine": 82,
+          "symbol": "recordWebhookEvent",
+          "reason": "The callback records each delivery and runs failure handling without keying on the event id.",
+          "ragRetrieved": false,
+          "ragLineOverlap": false,
+          "modelLineOverlap": true,
+          "modelCited": true
+        },
+        {
+          "file": "apps/web/lib/webhook/failure.ts",
+          "startLine": 12,
+          "endLine": 63,
+          "symbol": "consecutiveFailures",
+          "reason": "Failure counts are keyed by webhook id, so duplicate deliveries inflate the disable threshold.",
+          "ragRetrieved": true,
+          "ragLineOverlap": true,
+          "modelLineOverlap": true,
+          "modelCited": true
+        }
+      ],
+      "guards": [
+        {
+          "file": "apps/web/lib/webhook/qstash.ts",
+          "startLine": 92,
+          "endLine": 94,
+          "reason": "The outbound publish has no deduplication guard.",
+          "ragLineOverlap": true,
+          "modelLineOverlap": true
+        },
+        {
+          "file": "apps/web/app/api/webhooks/callback/route.ts",
+          "startLine": 62,
+          "endLine": 82,
+          "reason": "The callback has no event-id idempotency guard.",
+          "ragLineOverlap": false,
+          "modelLineOverlap": true
+        }
+      ],
+      "retrievalRecall": 0.6666666666666666,
+      "reasoningRecall": 1,
+      "retrievalLineRecall": 0.6666666666666666,
+      "reasoningLineRecall": 1,
+      "guardRecall": 1,
+      "causalSupport": 0.5,
+      "testVerification": "pending",
+      "modelStatus": "measured",
+      "retrievedFiles": [
+        "apps/web/lib/webhook/qstash.ts",
+        "apps/web/app/(ee)/api/hubspot/webhook/route.ts",
+        "apps/web/app/(ee)/api/cron/streams/send-link-clicked-webhooks/route.ts",
+        "apps/web/lib/webhook/failure.ts",
+        "apps/web/app/(ee)/api/workflows/renew-domains/route.ts",
+        "apps/web/app/(ee)/api/cron/queue/retry/route.ts",
+        "apps/web/lib/api/customers/get-or-create-customer.ts",
+        "apps/web/app/(ee)/api/cron/sitemaps/queue/route.ts",
+        "apps/web/app/(ee)/api/stripe/webhook/customer-subscription-deleted.ts"
+      ],
+      "source": ".chaosmap/scoped-dec14/duplicate-webhook",
+      "usage": {
+        "promptTokens": 4472742,
+        "completionTokens": 29123,
+        "totalTokens": 4501865
+      },
+      "attempts": 2
+    },
+    {
+      "id": "redis-down",
+      "trigger": "Redis stops responding while Dub records link metatags. Trace how the caller handles the outage.",
+      "query": "Redis stops responding while Dub records link metatags. Trace how the caller handles the outage. Start at cache:upstash-redis.",
+      "expected": [
+        {
+          "file": "apps/web/lib/upstash/redis.ts",
+          "startLine": 4,
+          "endLine": 7,
+          "symbol": "new Redis",
+          "reason": "The primary Redis client is created without a request timeout.",
+          "ragRetrieved": false,
+          "ragLineOverlap": false,
+          "modelLineOverlap": true,
+          "modelCited": true
+        },
+        {
+          "file": "apps/web/lib/upstash/redis.ts",
+          "startLine": 25,
+          "endLine": 31,
+          "symbol": "redisGlobalWithTimeout",
+          "reason": "The global client has an explicit 1500ms timeout, which is the existing graceful-degrade guard.",
+          "ragRetrieved": false,
+          "ragLineOverlap": false,
+          "modelLineOverlap": false,
+          "modelCited": true
+        },
+        {
+          "file": "apps/web/lib/upstash/record-metatags.ts",
+          "startLine": 8,
+          "endLine": 21,
+          "symbol": "zincrby",
+          "reason": "The metatags consumer calls Redis without try/catch.",
+          "ragRetrieved": true,
+          "ragLineOverlap": true,
+          "modelLineOverlap": false,
+          "modelCited": false
+        },
+        {
+          "file": "apps/web/app/api/links/metatags/utils.ts",
+          "startLine": 221,
+          "endLine": 221,
+          "symbol": "recordMetatags",
+          "reason": "The caller is fire-and-forget through waitUntil, so failures surface asynchronously.",
+          "ragRetrieved": true,
+          "ragLineOverlap": false,
+          "modelLineOverlap": false,
+          "modelCited": false
+        }
+      ],
+      "guards": [
+        {
+          "file": "apps/web/lib/upstash/redis.ts",
+          "startLine": 25,
+          "endLine": 31,
+          "reason": "The global Redis client has an explicit timeout guard.",
+          "ragLineOverlap": false,
+          "modelLineOverlap": false
+        },
+        {
+          "file": "apps/web/lib/upstash/record-metatags.ts",
+          "startLine": 8,
+          "endLine": 21,
+          "reason": "The metatags consumer has no try/catch guard.",
+          "ragLineOverlap": true,
+          "modelLineOverlap": false
+        }
+      ],
+      "retrievalRecall": 0.5,
+      "reasoningRecall": 0.5,
+      "retrievalLineRecall": 0.25,
+      "reasoningLineRecall": 0.25,
+      "guardRecall": 0,
+      "causalSupport": 0.2,
+      "testVerification": "pending",
+      "modelStatus": "measured",
+      "retrievedFiles": [
+        "apps/web/lib/upstash/redis-streams/client.ts",
+        "apps/web/lib/upstash/record-metatags.ts",
+        "apps/web/lib/api/links/record-click-cache.ts",
+        "apps/web/app/(ee)/api/track/open/route.ts",
+        "apps/web/app/(ee)/api/track/click/route.ts",
+        "apps/web/app/api/links/metatags/utils.ts",
+        "apps/web/app/(ee)/api/cron/streams/send-link-clicked-webhooks/route.ts",
+        "apps/web/lib/upstash/redis-streams/link-click-events.ts",
+        "apps/web/lib/api/links/cache.ts",
+        "apps/web/app/(ee)/api/track/visit/route.ts"
+      ],
+      "source": ".chaosmap/launch-dec14/redis-down",
+      "usage": {
+        "promptTokens": 4472882,
+        "completionTokens": 39544,
+        "totalTokens": 4512426
+      },
+      "attempts": 2
+    },
+    {
+      "id": "db-timeout",
+      "trigger": "A database transaction times out while the scheduled link retention job bulk deletes expired links. Trace the impact on that job.",
+      "query": "A database transaction times out while the scheduled link retention job bulk deletes expired links. Trace the impact on that job. Start at db:planetscale-mysql.",
+      "expected": [
+        {
+          "file": "apps/web/lib/prisma/index.ts",
+          "startLine": 1,
+          "endLine": 14,
+          "symbol": "PrismaClient",
+          "reason": "The shared Prisma client is the entry point for database calls.",
+          "ragRetrieved": false,
+          "ragLineOverlap": false,
+          "modelLineOverlap": false,
+          "modelCited": false
+        },
+        {
+          "file": "apps/web/lib/api/links/bulk-delete-links.ts",
+          "startLine": 74,
+          "endLine": 100,
+          "symbol": "$transaction",
+          "reason": "The batched delete runs in a transaction without explicit timeout or maxWait.",
+          "ragRetrieved": true,
+          "ragLineOverlap": true,
+          "modelLineOverlap": false,
+          "modelCited": false
+        },
+        {
+          "file": "apps/web/app/(ee)/api/cron/cleanup/link-retention/route.ts",
+          "startLine": 104,
+          "endLine": 104,
+          "symbol": "bulkDeleteLinks",
+          "reason": "The cron loop calls the transaction per batch, so a slow database stalls the worker.",
+          "ragRetrieved": true,
+          "ragLineOverlap": true,
+          "modelLineOverlap": false,
+          "modelCited": false
+        }
+      ],
+      "guards": [
+        {
+          "file": "apps/web/lib/api/links/bulk-delete-links.ts",
+          "startLine": 74,
+          "endLine": 100,
+          "reason": "The transaction has no timeout or maxWait guard.",
+          "ragLineOverlap": true,
+          "modelLineOverlap": false
+        }
+      ],
+      "retrievalRecall": 0.6666666666666666,
+      "reasoningRecall": 0,
+      "retrievalLineRecall": 0.6666666666666666,
+      "reasoningLineRecall": 0,
+      "guardRecall": 0,
+      "causalSupport": 0,
+      "testVerification": "pending",
+      "modelStatus": "measured",
+      "retrievedFiles": [
+        "apps/web/prisma/schema/job.prisma",
+        "apps/web/prisma/schema/link.prisma",
+        "apps/web/app/(ee)/api/cron/cleanup/link-retention/route.ts",
+        "apps/web/app/(ee)/api/cron/queue/retry/route.ts",
+        "apps/web/lib/ai/build-system-prompt.ts",
+        "apps/web/lib/api/links/bulk-delete-links.ts",
+        "apps/web/tests/links/bulk-delete-link.test.ts",
+        "apps/web/playwright/api/links/links-bulk.spec.ts",
+        "apps/web/lib/jobs/handlers/link-tag-deleted-job.ts",
+        "apps/web/lib/jobs/outbox.ts",
+        "apps/web/lib/zod/schemas/links.ts"
+      ],
+      "source": ".chaosmap/launch-dec14/db-timeout",
+      "usage": {
+        "promptTokens": 4472833,
+        "completionTokens": 6247,
+        "totalTokens": 4479080
+      },
+      "attempts": 2
+    }
+  ],
+  "summary": {
+    "scenarios": 3,
+    "measured": 3,
+    "retrievalLineRecall": 0.5277777777777778,
+    "modelLineRecall": 0.4166666666666667,
+    "causalSupport": 0.2333333333333333,
+    "guardRecall": 0.3333333333333333,
+    "promptTokens": 13418457,
+    "completionTokens": 74914
+  }
+}
