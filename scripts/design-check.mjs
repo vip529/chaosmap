@@ -164,7 +164,20 @@ async function openPhone() {
   const { context, page } = await openPhone();
 
   assert.equal(await page.locator(".stage .react-flow").count(), 0);
-  assert.equal(await page.locator(".step").count(), 7);
+  assert.equal(await page.locator(".sequence__row").count(), 7);
+
+  const consequences = await page.locator(".sequence__consequence").allInnerTexts();
+  assert.equal(new Set(consequences).size, 7, "step consequences must be distinct");
+  assert.equal(
+    consequences.filter((text) => text === "Data can be wrong").length,
+    0,
+    "the step sequence must not repeat severity words",
+  );
+  assert.equal(
+    await page.locator(".provenance").getByText("Predicted path", { exact: true }).count(),
+    1,
+    "the predicted-path note must appear exactly once",
+  );
   await noOverflow(page, "phone open");
 
   const buttons = await page.locator("button:visible").evaluateAll((elements) =>
@@ -178,7 +191,7 @@ async function openPhone() {
   }
 
   const small = await page.evaluate(() =>
-    [".provenance", ".step__name", ".outcome"].map((selector) => {
+    [".provenance", ".sequence__consequence"].map((selector) => {
       const element = document.querySelector(selector);
       return { selector, size: element ? getComputedStyle(element).fontSize : null };
     }),
@@ -195,11 +208,19 @@ async function openPhone() {
   assert.match(await page.locator(".step-meter").innerText(), /Step 2 of 7/);
   await page.screenshot({ path: `${outDir}/after-mobile-tracing.png` });
 
-  await page.locator(".step").nth(2).click();
+  await page.locator(".sequence__row").nth(0).click();
   await page.waitForSelector(".evidence", { timeout: 5000 });
-  assert.match(await page.locator(".source-lines").innerText(), /consecutiveFailures/);
+  const firstEvidence = await page.locator(".evidence").innerText();
+  assert.match(firstEvidence, /Upstash QStash/);
+  assert.match(firstEvidence, /Data can be wrong/);
   await within(page, ".evidence", 390, 844, "phone evidence sheet");
+  assert.match(await page.locator(".source-lines").innerText(), /deduplicationId/);
   await page.screenshot({ path: `${outDir}/after-mobile-evidence.png` });
+  await page.getByRole("button", { name: "Close source panel" }).click();
+
+  await page.locator(".sequence__row").nth(3).click();
+  await page.waitForSelector(".evidence", { timeout: 5000 });
+  assert.match(await page.locator(".evidence").innerText(), /Tinybird analytics/);
   await page.getByRole("button", { name: "Close source panel" }).click();
 
   await page.getByRole("button", { name: "Compare results" }).click();

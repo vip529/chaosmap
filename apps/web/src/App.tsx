@@ -14,6 +14,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { FAULTS } from "./faults";
+import { scenarioConsequences, stepConsequence, type Origin } from "./copy";
 import { layoutGraph, layoutPath } from "./layout";
 import {
   REPLAY_BENCH,
@@ -43,7 +44,6 @@ interface CircuitNodeData extends Record<string, unknown> {
 
 type CircuitNode = Node<CircuitNodeData, "circuit">;
 type StepNode = Node<CircuitNodeData, "step">;
-type Origin = "replay" | "live";
 
 const LIVE_REPOS = ["dub", "dub-smoke"];
 
@@ -72,20 +72,6 @@ const TYPE_WORD: Record<NodeType, string> = {
   webhook: "Webhook",
   external_service: "Outside service",
 };
-
-const CONSEQUENCES = [
-  "A retried delivery becomes a second message.",
-  "The callback treats it as a brand new event.",
-  "A failed delivery could count twice.",
-  "The same event is written to the log twice.",
-  "Enough false failures can switch off a workspace's webhooks.",
-  "Click events stop being queued.",
-  "Queued clicks are dropped before delivery.",
-];
-
-function consequence(hop: Hop): string {
-  return CONSEQUENCES[hop.hop - 1] ?? hop.mechanism;
-}
 
 function isGraphView(value: unknown): value is GraphView {
   if (typeof value !== "object" || value === null) return false;
@@ -211,10 +197,13 @@ function StepNodeView({ data }: NodeProps<StepNode>) {
       <Handle type="target" position={Position.Top} className="handle" />
       <div className="step-node__head">
         <span className="step-node__index">Step {step}</span>
-        <span className="step-node__type">{TYPE_WORD[node.type]}</span>
+        {severity ? (
+          <span className={`step-node__mark step-node__mark--${severity}`} aria-hidden="true">
+            {SEVERITY_MARK[severity]}
+          </span>
+        ) : null}
       </div>
       <div className="step-node__name">{node.name}</div>
-      {severity ? <Outcome severity={severity} /> : null}
       <Handle type="source" position={Position.Bottom} className="handle" />
     </div>
   );
@@ -440,12 +429,14 @@ function EvidencePanel({
   node,
   code,
   testCode,
+  consequenceText,
   onClose,
 }: {
   hop: Hop;
   node: GraphNode | undefined;
   code: string;
   testCode: string | null;
+  consequenceText: string;
   onClose: () => void;
 }) {
   return (
@@ -461,7 +452,7 @@ function EvidencePanel({
         {hop.ref ? `${hop.ref.file}:${hop.ref.startLine}-${hop.ref.endLine}` : "No saved location"}
       </div>
       <Outcome severity={hop.severity} />
-      <p className="evidence__consequence">{consequence(hop)}</p>
+      <p className="evidence__consequence">{consequenceText}</p>
       {code ? (
         <pre className="source-lines">{code}</pre>
       ) : (
@@ -588,6 +579,7 @@ export default function App() {
   const [evidence, setEvidence] = useState<Record<string, string>>(REPLAY_EVIDENCE);
   const [origin, setOrigin] = useState<Origin>("replay");
   const [sourceExcerpt, setSourceExcerpt] = useState<string | null>(null);
+  const consequences = scenarioConsequences(hops, fault);
 
   useEffect(() => {
     let cancelled = false;
@@ -708,7 +700,7 @@ export default function App() {
           <div className="intro__text">
             <h1 className="intro__title">Duplicate webhook</h1>
             <p className="intro__line" aria-live="polite">
-              {activeHop ? consequence(activeHop) : ""}
+              {activeHop ? stepConsequence(activeHop, consequences) : ""}
             </p>
           </div>
           <div className="controls" role="group" aria-label="Trace controls">
@@ -749,26 +741,34 @@ export default function App() {
         <div className={`stage ${mode === "architecture" ? "stage--architecture" : ""}`}>
           {mode === "path" ? (
             isPhone ? (
-              <ol className="steps" aria-label="Impact steps">
+              <ol className="sequence" aria-label="Predicted impact steps">
                 {hops.map((hop) => {
-                  const node = graph.nodes.find((candidate) => candidate.id === hop.nodeId);
                   const reached = activeStep === 0 || hop.hop <= activeStep;
+                  const now = activeStep === hop.hop;
                   return (
-                    <li key={hop.hop}>
+                    <li
+                      key={hop.hop}
+                      className={`sequence__item ${reached ? "sequence__item--lit" : ""}`}
+                    >
                       <button
                         type="button"
-                        className={`step ${reached ? "step--reached" : ""} ${
-                          selectedStep === hop.hop ? "step--selected" : ""
-                        }`}
+                        className={`sequence__row ${reached ? "sequence__row--reached" : ""} ${
+                          selectedStep === hop.hop ? "sequence__row--selected" : ""
+                        } ${now ? "sequence__row--now" : ""}`}
                         onClick={() => selectStep(hop.hop)}
+                        aria-label={`Step ${hop.hop}. ${stepConsequence(
+                          hop,
+                          consequences,
+                        )}. ${SEVERITY_WORD[hop.severity]}.`}
                       >
-                        <span className="step__index">{hop.hop}</span>
-                        <span className="step__body">
-                          <span className="step__name">{node?.name ?? hop.nodeId}</span>
-                          <Outcome severity={hop.severity} />
+                        <span
+                          className={`sequence__dot sequence__dot--${hop.severity}`}
+                          aria-hidden="true"
+                        >
+                          {hop.hop}
                         </span>
-                        <span className="step__chevron" aria-hidden="true">
-                          ›
+                        <span className="sequence__consequence">
+                          {stepConsequence(hop, consequences)}
                         </span>
                       </button>
                     </li>
@@ -809,9 +809,9 @@ export default function App() {
           </button>
           <div className="provenance">
             <span>
-              {origin === "replay" ? "Saved replay" : "Live artifacts"} · {graph.repo.name} @{" "}
-              {graph.repo.commitSha.slice(0, 7)}
+              {graph.repo.name} @ {graph.repo.commitSha.slice(0, 7)}
             </span>
+            <span>Predicted path</span>
             {origin === "replay" ? (
               <span>
                 {REPLAY_MANIFEST.requests.total} requests ·{" "}
@@ -829,6 +829,7 @@ export default function App() {
           node={selectedNode}
           code={evidenceCode}
           testCode={testCode}
+          consequenceText={stepConsequence(selectedHop, consequences)}
           onClose={() => setSelectedStep(null)}
         />
       ) : null}
