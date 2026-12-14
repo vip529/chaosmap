@@ -1,15 +1,15 @@
 @font-face {
-  font-family: "Bricolage Grotesque";
-  font-weight: 200 800;
+  font-family: "Geist";
+  font-weight: 100 900;
   font-display: swap;
-  src: url("/fonts/bricolage-grotesque.woff2") format("woff2");
+  src: url("/fonts/geist.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Public Sans";
+  font-family: "Geist Mono";
   font-weight: 100 900;
   font-display: swap;
-  src: url("/fonts/public-sans.woff2") format("woff2");
+  src: url("/fonts/geist-mono.woff2") format("woff2");
 }
 
 :root {
@@ -1063,8 +1063,9 @@ button {
   --amber: #ab5512;
   --coral: #bd3152;
   --ivory: #fff;
-  --sans: "Public Sans", system-ui, sans-serif;
-  --serif: "Bricolage Grotesque", var(--sans);
+  --sans: "Geist", system-ui, sans-serif;
+  --serif: var(--sans);
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --signal: #292b2a;
 }
 .app {
@@ -1135,7 +1136,7 @@ button {
 }
 .intro__title {
   font-weight: 650;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.04em;
   font-size: clamp(36px, 3.85vw, 64px);
 }
 .intro__line {
@@ -1322,7 +1323,7 @@ button {
 .evidence__title,
 .compare__title {
   font-weight: 650;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
 }
 .evidence__step,
 .evidence__ref,
