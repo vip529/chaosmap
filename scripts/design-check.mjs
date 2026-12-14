@@ -15,9 +15,7 @@ function channel(value) {
 function luminance(hex) {
   const n = Number.parseInt(hex.slice(1), 16);
   return (
-    0.2126 * channel((n >> 16) & 255) +
-    0.7152 * channel((n >> 8) & 255) +
-    0.0722 * channel(n & 255)
+    0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255)
   );
 }
 
@@ -26,18 +24,16 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-assert.ok(contrast("#94a09b", "#0a0f0e") >= 4.5, "muted text contrast");
-assert.ok(contrast("#808d88", "#0a0f0e") >= 4.5, "muted-2 text contrast");
-assert.ok(contrast("#dd7265", "#0a0f0e") >= 4.5, "coral contrast");
-assert.ok(contrast("#e3aa5f", "#0a0f0e") >= 4.5, "amber contrast");
-assert.ok(contrast("#86dcc8", "#0a0f0e") >= 4.5, "sea-glass contrast");
+assert.ok(contrast("#525f7a", "#fafbff") >= 4.5, "muted text contrast");
+assert.ok(contrast("#646d85", "#fafbff") >= 4.5, "muted-2 text contrast");
+assert.ok(contrast("#bd3152", "#fafbff") >= 4.5, "coral contrast");
+assert.ok(contrast("#ab5512", "#fafbff") >= 4.5, "amber contrast");
+assert.ok(contrast("#4940d8", "#fafbff") >= 4.5, "indigo contrast");
 
 const browser = await chromium.launch();
 
 async function noOverflow(page, label) {
-  const delta = await page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth,
-  );
+  const delta = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(delta <= 0, `${label}: horizontal overflow of ${delta}px`);
 }
 
@@ -125,6 +121,14 @@ async function openPhone() {
   await within(page, ".evidence", 1440, 900, "desktop evidence panel");
   await page.screenshot({ path: `${outDir}/after-desktop-evidence.png` });
 
+  const board = await page.locator(".stage").boundingBox();
+  const cards = await page
+    .locator(".step-node")
+    .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().right));
+  assert.ok(
+    board && cards.every((right) => right <= board.x + board.width),
+    "source panel clips the path",
+  );
   const before = await page.evaluate(
     () => document.querySelector(".react-flow__viewport")?.getAttribute("style") ?? "",
   );
@@ -183,7 +187,11 @@ async function openPhone() {
   const buttons = await page.locator("button:visible").evaluateAll((elements) =>
     elements.map((element) => {
       const rect = element.getBoundingClientRect();
-      return { name: element.textContent?.trim().slice(0, 24) ?? "", width: rect.width, height: rect.height };
+      return {
+        name: element.textContent?.trim().slice(0, 24) ?? "",
+        width: rect.width,
+        height: rect.height,
+      };
     }),
   );
   for (const button of buttons) {
