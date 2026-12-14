@@ -1027,7 +1027,7 @@ button {
   --ivory: #fff;
   --sans: "Public Sans", system-ui, sans-serif;
   --serif: "Bricolage Grotesque", var(--sans);
-  --signal: #ff782f;
+  --signal: #bf4000;
 }
 .app {
   background: #faf9f6;
@@ -1116,14 +1116,21 @@ button {
   justify-content: center;
   gap: 9px;
   background: var(--signal);
-  color: #211709;
+  color: #fff;
   font: 680 16px var(--serif);
   letter-spacing: -0.02em;
   box-shadow: inset 0 -2px 0 #7f300e24;
   border-radius: 9px;
 }
 .action:hover {
-  background: #ff914e;
+  background: #ac3400;
+}
+.action:active {
+  background: #9d3002;
+}
+.action:focus-visible {
+  outline: 3px solid #80300b;
+  outline-offset: 4px;
 }
 .stepper {
   background: #fff;

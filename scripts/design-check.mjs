@@ -30,7 +30,17 @@ assert.ok(contrast("#bd3152", "#faf9f6") >= 4.5, "coral contrast");
 assert.ok(contrast("#ab5512", "#faf9f6") >= 4.5, "amber contrast");
 assert.ok(contrast("#ab380a", "#faf9f6") >= 4.5, "burnt orange contrast");
 
-assert.ok(contrast("#211709", "#ff782f") >= 4.5, "primary button text contrast");
+async function checkAction(button, state) {
+  const colors = await button.evaluate((el) => {
+    const css = getComputedStyle(el);
+    const hex = (rgb) => "#" + rgb.match(/\d+/g).slice(0, 3)
+      .map((v) => Number(v).toString(16).padStart(2, "0")).join("");
+    return [hex(css.color), hex(css.backgroundColor)];
+  });
+  const ratio = contrast(...colors);
+  console.log(state, colors, ratio.toFixed(2));
+  assert.ok(ratio >= 4.5, state + " button contrast");
+}
 
 const browser = await chromium.launch();
 
@@ -90,7 +100,17 @@ async function openPhone() {
   assert.ok(zoom !== null && zoom >= 0.7, `desktop path zoom too small: ${zoom}`);
   await page.screenshot({ path: `${outDir}/after-desktop-open.png` });
 
+  const action = page.getByRole("button", { name: "Trace impact" });
+  await checkAction(action, "default");
   await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  assert.ok(await action.evaluate((el) => el.matches(":focus-visible")));
+  await checkAction(action, "keyboard");
+  await action.screenshot({ path: `${outDir}/button.png` });
+  await page.screenshot({ path: `${outDir}/focus.png` });
+  await action.hover();
+  await page.waitForTimeout(250);
+  await checkAction(action, "hover");
   const focus = await page.evaluate(() => {
     const el = document.activeElement;
     const style = el ? getComputedStyle(el) : null;
