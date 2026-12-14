@@ -106,3 +106,41 @@ describe("parsePackedSnapshot", () => {
     expect(sections[0]?.text).toContain("export const alpha");
   });
 });
+
+describe("scoped simulations", () => {
+  it("sends the same brief to search and simulation without a worked answer", async () => {
+    const { buildSimulatePrompt, startIssue } = await import("./simulator");
+    const { scenarioForSimulation } = await import("./bench");
+    const scenario = { id: "event", startNode: "api:a", trigger: "Outbound event retried",
+      expected: [{ file: "hidden.ts", startLine: 1, endLine: 1, reason: "private rubric" }] };
+    const suite = { ...expected, scenarios: [scenario] };
+    const { scenarios } = runBench({ chaosmap, snapshot, expected: suite });
+    const trigger = { kind: "fault" as const, input: scenario.trigger, startNode: scenario.startNode };
+    const messages = buildSimulatePrompt({ text: snapshot, repo: "demo", commitSha: "abc",
+      files: [], skipped: [], totalBytes: 0, totalLines: 3, maxTokens: null,
+      truncated: false, estTokens: 0, cached: true }, chaosmap, trigger);
+    const prompt = messages.map(m => m.content).join("\n");
+    expect(prompt).toContain(scenarios[0]!.query);
+    expect(prompt).toContain("Start at api:a.");
+    expect(prompt).toContain("inspect the caller's guard");
+    expect(prompt).not.toMatch(/stripe|hidden.ts|private rubric/i);
+    expect(startIssue("api:a", "api:b")).toMatch(/first hop/);
+    expect(startIssue("api:a", "api:a")).toBeUndefined();
+    const simulation = { version: 1 as const, chaosmapCommit: "abc", trigger,
+      hops: [{hop: 1, nodeId: "api:a", ref: chaosmap.nodes[0]!.ref,
+        severity: "HARD_CRASH" as const, mechanism: "test"}] };
+    expect(scenarioForSimulation(suite, simulation)).toEqual(scenario);
+    expect(() => scenarioForSimulation(suite, {...simulation, chaosmapCommit:"stale"})).toThrow();
+    expect(() => scenarioForSimulation(suite, {...simulation, trigger:{kind:"fault", input:"event"}})).toThrow();
+    expect(() => scenarioForSimulation(suite, {...simulation, hops:[]})).toThrow();
+  });
+});
+
+it("separates matching a file from citing the expected lines", () => {
+  const result = runBench({ chaosmap, snapshot, expected,
+    modelRefsByScenario: { s1: [{file:"src/a.ts", startLine: 20, endLine: 22}] } });
+  expect(result.scenarios[0]?.expected[0]).toMatchObject({
+    modelCited: true, modelLineOverlap: false, ragLineOverlap: true,
+  });
+  expect(result.scenarios[1]?.expected[0]?.modelLineOverlap).toBeNull();
+});

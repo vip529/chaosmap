@@ -10,8 +10,7 @@
   "scenarios": [
     {
       "id": "duplicate-webhook",
-      "trigger": "duplicate-webhook",
-      "query": "duplicate stripe webhook delivery qstash deduplicationId callback idempotency failure counter",
+      "trigger": "Dub sends the same outgoing customer webhook twice through QStash. Trace its delivery and failure handling.",
       "expected": [
         {
           "file": "apps/web/lib/webhook/qstash.ts",
@@ -34,12 +33,12 @@
           "symbol": "consecutiveFailures",
           "reason": "Failure counts are keyed by webhook id, so duplicate deliveries inflate the disable threshold."
         }
-      ]
+      ],
+      "startNode": "queue:qstash"
     },
     {
       "id": "redis-down",
-      "trigger": "redis-down",
-      "query": "upstash redis unavailable timeout metatags zincrby redisGlobal cache link clicks",
+      "trigger": "Redis stops responding while Dub records link metatags. Trace how the caller handles the outage.",
       "expected": [
         {
           "file": "apps/web/lib/upstash/redis.ts",
@@ -69,12 +68,12 @@
           "symbol": "recordMetatags",
           "reason": "The caller is fire-and-forget through waitUntil, so failures surface asynchronously."
         }
-      ]
+      ],
+      "startNode": "cache:upstash-redis"
     },
     {
       "id": "db-timeout",
-      "trigger": "db-timeout",
-      "query": "prisma transaction timeout database slow bulk delete links cron retention",
+      "trigger": "A database transaction times out while the scheduled link retention job bulk deletes expired links. Trace the impact on that job.",
       "expected": [
         {
           "file": "apps/web/lib/prisma/index.ts",
@@ -97,7 +96,8 @@
           "symbol": "bulkDeleteLinks",
           "reason": "The cron loop calls the transaction per batch, so a slow database stalls the worker."
         }
-      ]
+      ],
+      "startNode": "db:planetscale-mysql"
     }
   ]
 }

@@ -1,6 +1,7 @@
+import { faultBrief } from "./simulator";
 import MiniSearch from "minisearch";
 import { z } from "zod";
-import type { ChaosMap, SimulationResult } from "./schemas";
+import type { ChaosMap, Ref, SimulationResult } from "./schemas";
 
 export const ExpectedOutcomeSchema = z.object({
   file: z.string().min(1),
@@ -13,7 +14,8 @@ export const ExpectedOutcomeSchema = z.object({
 export const BenchScenarioSchema = z.object({
   id: z.string().min(1),
   trigger: z.string().min(1),
-  query: z.string().min(1),
+  query: z.string().min(1).optional(),
+  startNode: z.string().min(1).optional(),
   expected: z.array(ExpectedOutcomeSchema).min(1),
 });
 
@@ -36,6 +38,8 @@ export type BenchExpectedFile = z.infer<typeof BenchExpectedFileSchema>;
 export interface ScenarioOutcomeRow extends ExpectedOutcome {
   ragRetrieved: boolean;
   modelCited: boolean | null;
+  ragLineOverlap: boolean;
+  modelLineOverlap: boolean | null;
 }
 
 export interface BenchScenarioResult {
@@ -73,7 +77,7 @@ export interface PackedSection {
   text: string;
 }
 
-interface Chunk {
+interface Chunk extends Ref {
   id: string;
   file: string;
   text: string;
@@ -111,9 +115,18 @@ function chunkSection(section: PackedSection): Chunk[] {
   for (let index = 0; index < lines.length; index += CHUNK_LINES) {
     const text = lines.slice(index, index + CHUNK_LINES).join("\n");
     if (text.trim().length === 0) continue;
-    chunks.push({ id: `${section.file}#${index}`, file: section.file, text });
+    chunks.push({ id: `${section.file}#${index}`, file: section.file, text, startLine: index + 1, endLine: Math.min(index + CHUNK_LINES, lines.length) });
   }
   return chunks;
+}
+
+export function scenarioForSimulation(expected: BenchExpectedFile, simulation: SimulationResult) {
+  if (simulation.chaosmapCommit !== expected.commitSha) throw new Error("Simulation belongs to a different commit.");
+  const { trigger } = simulation;
+  const scenario = expected.scenarios.find(s => trigger.kind === "fault" && s.trigger === trigger.input &&
+    s.startNode === trigger.startNode && (!s.startNode || simulation.hops[0]?.nodeId === s.startNode));
+  if (!scenario) throw new Error("Simulation does not match a benchmark scope. Run simulate --scenario with the current map.");
+  return scenario;
 }
 
 export function modelCitedFiles(simulation: SimulationResult): string[] {
@@ -124,6 +137,7 @@ export interface BenchInput {
   chaosmap: ChaosMap;
   snapshot: string;
   expected: BenchExpectedFile;
+  modelRefsByScenario?: Record<string, Ref[]>;
   modelCitedByScenario?: Record<string, string[]>;
   topK?: number;
 }
@@ -152,19 +166,25 @@ export function runBench(input: BenchInput): BenchResult {
     idField: "id",
   });
   index.addAll(chunks);
+  const byId = new Map(chunks.map(chunk => [chunk.id, chunk]));
 
   const scenarios: BenchScenarioResult[] = input.expected.scenarios.map((scenario) => {
+    const query = scenario.query ?? faultBrief(scenario.trigger, scenario.startNode);
     const results = index
-      .search(scenario.query, { boost: { file: 2 }, fuzzy: 0.1, prefix: true })
+      .search(query, { boost: { file: 2 }, fuzzy: 0.1, prefix: true })
       .slice(0, topK);
     const retrievedFiles = [...new Set(results.map((result) => String(result["file"])))];
     const retrieved = new Set(retrievedFiles);
-    const modelFiles = input.modelCitedByScenario?.[scenario.id];
+    const refs = input.modelRefsByScenario?.[scenario.id];
+    const modelFiles = refs?.map(ref => ref.file) ?? input.modelCitedByScenario?.[scenario.id];
+    const overlaps = (a: Ref, b: Ref) => a.file === b.file && a.startLine <= b.endLine && b.startLine <= a.endLine;
     const modelSet = modelFiles === undefined ? null : new Set(modelFiles);
 
     const rows: ScenarioOutcomeRow[] = scenario.expected.map((item) => ({
       ...item,
       ragRetrieved: retrieved.has(item.file),
+      ragLineOverlap: results.some(hit => overlaps(byId.get(String(hit.id))!, item)),
+      modelLineOverlap: refs?.some(ref => overlaps(ref, item)) ?? null,
       modelCited: modelSet === null ? null : modelSet.has(item.file),
     }));
 
@@ -174,7 +194,7 @@ export function runBench(input: BenchInput): BenchResult {
     return {
       id: scenario.id,
       trigger: scenario.trigger,
-      query: scenario.query,
+      query,
       expected: rows,
       retrievalRecall: retrievalHits / rows.length,
       reasoningRecall: modelSet === null ? null : modelHits / rows.length,

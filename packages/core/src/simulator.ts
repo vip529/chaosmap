@@ -30,7 +30,7 @@ export const SimulationPayloadSchema = z.object({
 
 export type SimulationPayload = z.infer<typeof SimulationPayloadSchema>;
 
-export type SimulationTrigger = { kind: "fault"; input: string } | { kind: "diff"; input: string };
+export type SimulationTrigger = { kind: "fault"; input: string; startNode?: string } | { kind: "diff"; input: string };
 
 export interface SimulateOptions {
   root: string;
@@ -60,13 +60,22 @@ function addUsage(a: SavantUsage, b: SavantUsage): SavantUsage {
   };
 }
 
-function buildSimulatePrompt(pack: PackResult, chaosmap: ChaosMap, trigger: SimulationTrigger): ChatMessage[] {
+export function faultBrief(input: string, startNode?: string): string {
+  return startNode ? `${input} Start at ${startNode}.` : input;
+}
+
+export function startIssue(startNode: string | undefined, firstNode: string | undefined) {
+  if (startNode && firstNode !== startNode) return `The first hop must start at ${startNode}, not ${firstNode}.`;
+  return undefined;
+}
+
+export function buildSimulatePrompt(pack: PackResult, chaosmap: ChaosMap, trigger: SimulationTrigger): ChatMessage[] {
   const system =
     "You are ChaosMap's blast-radius simulator. You reason over an ENTIRE repository in one context window and trace cascading failures across the stack. You only cite real files and line ranges.";
 
   const triggerBlock =
     trigger.kind === "fault"
-      ? `CHAOS FAULT\n${trigger.input}`
+      ? `CHAOS FAULT\n${faultBrief(trigger.input, trigger.startNode)}`
       : `PULL REQUEST DIFF\n${trigger.input}`;
 
   const user = `Repository "${pack.repo}" at commit ${pack.commitSha}. The complete line-numbered source follows at the end.
@@ -97,10 +106,14 @@ Return ONLY JSON:
 }
 No prose, no markdown fences.
 
-OUTPUT CONTRACT
-{"hops":[{"hop":1,"nodeId":"webhook:stripe","severity":"SILENT_CORRUPTION","mechanism":"Duplicate event is processed twice because there is no idempotency key.","ref":{"file":"apps/web/app/api/webhooks/stripe/route.ts","startLine":14,"endLine":22}}],"regressionTest":{"filename":"stripe.chaosmap.test.ts","framework":"vitest","code":"import { describe, it, expect } from 'vitest';","targetRef":{"file":"apps/web/app/api/webhooks/stripe/route.ts","startLine":14,"endLine":22}}}
-
-Every "ref" and "targetRef" is an OBJECT with "file" (string), "startLine" (number) and "endLine" (number). Never use "lines", never use a string as a ref, never use "L16-L16" notation.
+Keep every step within the stated workflow. When a start node is specified, use that exact nodeId for hop 1.
+Follow calls, data flow and error handling in the supplied source. Stop at a handled boundary or when evidence runs out.
+For each transition, inspect the caller's guard before describing the callee. State the required condition in the mechanism.
+If success and failure paths differ, distinguish their effects, including resets and early returns. Do not assume a retry failed.
+Distinguish conditional effects from observed behavior. Do not invent downstream effects to lengthen a chain.
+Use an existing graph node ID for each hop. Cite the specific lines that support its mechanism.
+Every ref and targetRef must contain file, startLine and endLine. Use one-based inclusive line numbers.
+The test filename must end in .chaosmap.test.ts.
 
 REPOSITORY
 ${pack.text}`;
@@ -135,6 +148,11 @@ export async function simulateRepository(options: SimulateOptions): Promise<Simu
   });
   log(`packed ${pack.files.length} files, ~${pack.estTokens} tokens`);
 
+  if (pack.commitSha !== options.chaosmap.repo.commitSha) throw new Error("Map and checkout commits differ. Rebuild the map.");
+  const startNode = options.trigger.kind === "fault" ? options.trigger.startNode : undefined;
+  if (startNode && !options.chaosmap.nodes.some(node => node.id === startNode)) {
+    throw new Error(`Unknown start node: ${startNode}. Choose a node from this map.`);
+  }
   const baseMessages = buildSimulatePrompt(pack, options.chaosmap, options.trigger);
   let messages = baseMessages;
   let usage: SavantUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
@@ -171,7 +189,10 @@ export async function simulateRepository(options: SimulateOptions): Promise<Simu
     }
 
     const issues: string[] = [];
-    for (const hop of payload.hops) {
+    const issue = startIssue(startNode, payload.hops[0]?.nodeId);
+    if (issue) issues.push(issue);
+    for (const [index, hop] of payload.hops.entries()) {
+      if (hop.hop !== index + 1) issues.push("Number hops consecutively from 1.");
       if (!nodeIds.has(hop.nodeId)) {
         issues.push(`hop ${hop.hop}: nodeId "${hop.nodeId}" does not exist in the architecture graph`);
       }

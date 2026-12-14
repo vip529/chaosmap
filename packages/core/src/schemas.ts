@@ -83,6 +83,7 @@ export const SimulationResultSchema = z.object({
   trigger: z.object({
     kind: z.enum(["fault", "diff"]),
     input: z.string().min(1),
+    startNode: z.string().min(1).optional(),
   }),
   hops: z.array(CascadeHopSchema).min(1),
   regressionTest: z

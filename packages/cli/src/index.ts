@@ -7,10 +7,11 @@ import {
   BenchExpectedFileSchema,
   ChaosMapSchema,
   mapRepository,
-  modelCitedFiles,
+  type Ref,
   packRepository,
   readJsonFile,
   runBench,
+  scenarioForSimulation,
   savantConfigFromEnv,
   SavantClient,
   simulateRepository,
@@ -97,6 +98,9 @@ program
   .description("Trace the blast radius of a chaos fault or PR diff")
   .argument("<repoPath>", "path to the repository")
   .option("--fault <text>", "chaos fault, for example \"redis-down\"")
+  .option("--start-node <id>", "first affected graph node for a custom fault")
+  .option("--scenario <id>", "run a predefined benchmark scenario")
+  .option("--expected <file>", "scenario definitions", "bench/expected.json")
   .option("--diff <file>", "path to a git diff or patch file")
   .option("--graph <file>", "path to chaosmap.json")
   .option("--max-repairs <n>", "maximum Savant repair attempts", (value) => Number.parseInt(value, 10))
@@ -104,20 +108,31 @@ program
   .action(
     async (
       repoPath: string,
-      options: { fault?: string; diff?: string; graph?: string; maxRepairs?: number; out?: string },
+      options: { scenario?: string; expected: string; startNode?: string; fault?: string; diff?: string; graph?: string; maxRepairs?: number; out?: string },
     ) => {
       const root = resolve(repoPath);
       const outDir = options.out ?? join(root, ".chaosmap");
       const graphPath = options.graph ?? join(outDir, "chaosmap.json");
       const chaosmap = ChaosMapSchema.parse(await readJsonFile(graphPath));
 
+      if ([options.fault, options.diff, options.scenario].filter(v => v !== undefined).length !== 1 ||
+          (options.startNode !== undefined && !options.fault)) {
+        throw new Error("Choose --scenario, --fault [--start-node] or --diff.");
+      }
       let trigger: SimulationTrigger;
-      if (options.fault !== undefined) {
-        trigger = { kind: "fault", input: options.fault };
-      } else if (options.diff !== undefined) {
+      if (options.scenario !== undefined) {
+        const suite = BenchExpectedFileSchema.parse(await readJsonFile(resolve(options.expected)));
+        const scenario = suite.scenarios.find(s => s.id === options.scenario);
+        if (!scenario || suite.commitSha !== chaosmap.repo.commitSha || suite.repo !== chaosmap.repo.name) {
+          throw new Error("Unknown scenario or mismatched repository revision.");
+        }
+        trigger = { kind: "fault", input: scenario.trigger, ...(scenario.startNode && { startNode: scenario.startNode }) };
+      } else if (options.fault?.trim()) {
+        trigger = { kind: "fault", input: options.fault, ...(options.startNode && { startNode: options.startNode }) };
+      } else if (options.diff) {
         trigger = { kind: "diff", input: await readFile(resolve(options.diff), "utf8") };
       } else {
-        throw new Error("Provide exactly one of --fault <text> or --diff <file>");
+        throw new Error("Provide a nonempty fault or diff.");
       }
 
       const client = new SavantClient({
@@ -179,19 +194,15 @@ program
         "utf8",
       );
 
-      let modelCitedByScenario: Record<string, string[]> | undefined;
+      let modelRefsByScenario: Record<string, Ref[]> | undefined;
       try {
         const simulation = SimulationResultSchema.parse(
           await readJsonFile(options.simulation ?? join(outDir, "simulation.json")),
         );
-        const scenario = expected.scenarios.find(
-          (candidate) =>
-            candidate.trigger === simulation.trigger.input || candidate.id === simulation.trigger.input,
-        );
-        if (scenario) {
-          modelCitedByScenario = { [scenario.id]: modelCitedFiles(simulation) };
-        }
-      } catch {
+        const scenario = scenarioForSimulation(expected, simulation);
+        modelRefsByScenario = { [scenario.id]: simulation.hops.map(hop => hop.ref) };
+      } catch (error) {
+        if (options.simulation || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
         console.log("no saved simulation: reasoning accuracy is pending");
       }
 
@@ -199,7 +210,7 @@ program
         chaosmap,
         snapshot,
         expected,
-        ...(modelCitedByScenario === undefined ? {} : { modelCitedByScenario }),
+        ...(modelRefsByScenario === undefined ? {} : { modelRefsByScenario }),
         ...(options.topK === undefined ? {} : { topK: options.topK }),
       });
       const benchmarkPath = join(outDir, "benchmark.json");
@@ -210,8 +221,11 @@ program
         console.log(`scenario    ${scenario.id}`);
         console.log(`retrieval   ${percent(scenario.retrievalRecall)} of expected files`);
         console.log(
-          `reasoning   ${scenario.reasoningRecall === null ? "pending" : `${percent(scenario.reasoningRecall)} of expected files`}`,
+          `model cites ${scenario.reasoningRecall === null ? "pending" : `${percent(scenario.reasoningRecall)} of expected files`}`,
         );
+        const lines = scenario.expected.filter(row => row.ragLineOverlap).length;
+        const modelLines = scenario.expected.filter(row => row.modelLineOverlap).length;
+        console.log(`line hits   search ${lines}/${scenario.expected.length}, model ${scenario.modelStatus === "pending" ? "pending" : modelLines + "/" + scenario.expected.length}`);
         for (const row of scenario.expected) {
           const rag = row.ragRetrieved ? "rag:hit " : "rag:miss";
           const model =
@@ -219,13 +233,15 @@ program
           console.log(`  ${rag} ${model} ${row.file}:${row.startLine}`);
         }
       }
-      console.log(
-        `summary     retrieval ${percent(result.summary.avgRetrievalRecall)} | reasoning ${
-          result.summary.avgReasoningRecall === null
-            ? "pending"
-            : percent(result.summary.avgReasoningRecall)
-        } over ${result.summary.measuredScenarios}/${result.summary.scenarios} scenarios`,
-      );
+      const measured = result.scenarios.filter(row => row.modelStatus === "measured");
+      if (measured.length && result.summary.avgReasoningRecall !== null) {
+        const search = measured.reduce((sum, row) => sum + row.retrievalRecall, 0) / measured.length;
+        console.log(
+          `file coverage on ${measured.length}/${result.scenarios.length} scenarios: search ${percent(search)}, model ${percent(result.summary.avgReasoningRecall)}`,
+        );
+      } else {
+        console.log(`search coverage ${percent(result.summary.avgRetrievalRecall)} | model pending`);
+      }
       console.log(`benchmark   ${benchmarkPath}`);
     },
   );
