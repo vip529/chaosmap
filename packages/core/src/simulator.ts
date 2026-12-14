@@ -261,7 +261,9 @@ export async function simulateRepository(options: SimulateOptions): Promise<Simu
       chaosmapCommit: options.chaosmap.repo.commitSha,
       trigger: options.trigger,
       hops: payload.hops,
-      evidence: evidenceForHops(options.chaosmap, payload.hops, { citationsVerified: true }),
+      evidence: await evidenceForHops(options.root, options.chaosmap, payload.hops, {
+        citationsVerified: true,
+      }),
       ...(payload.regressionTest === undefined ? {} : { regressionTest: payload.regressionTest }),
     });
 

@@ -142,15 +142,16 @@ describe("verifyRegressionTest", () => {
 });
 
 describe("isolation", () => {
-  it("keeps only non-secret environment variables", () => {
-    const env = isolationEnv({
+  it("keeps only non-secret environment variables and replaces HOME", () => {
+    const env = isolationEnv("/tmp/work", {
       PATH: "/bin",
       HOME: "/home/demo",
       SUBQ_API_KEY: "should-not-leak",
       GITHUB_TOKEN: "should-not-leak",
     });
     expect(env.PATH).toBe("/bin");
-    expect(env.HOME).toBe("/home/demo");
+    expect(env.HOME).toBe("/tmp/work/home");
+    expect(env.TMPDIR).toBe("/tmp/work/tmp");
     expect(env.SUBQ_API_KEY).toBeUndefined();
     expect(env.GITHUB_TOKEN).toBeUndefined();
     expect(Object.values(env)).not.toContain("should-not-leak");
@@ -164,7 +165,7 @@ describe("isolation", () => {
     expect(guard).toContain("https.request");
   });
 
-  it("does not run the generated test when the control fails", async () => {
+  it("refuses to execute generated tests on the host", async () => {
     const root = await makeRoot();
     let calls = 0;
     const result = await verifyInIsolation({
@@ -172,26 +173,45 @@ describe("isolation", () => {
       simulation: simulation("usage limit exceeded"),
       runner: async () => {
         calls += 1;
+        return run({ exitCode: 0 });
+      },
+      timeoutMs: 1000,
+    });
+    expect(result.status).toBe("UNVERIFIED");
+    expect(result.reason).toContain("no OS sandbox");
+    expect(calls).toBe(0);
+  });
+
+  it("does not run the reviewed test when the load control fails", async () => {
+    const root = await makeRoot();
+    let calls = 0;
+    const result = await verifyInIsolation({
+      root,
+      trust: "reviewed",
+      simulation: simulation("usage limit exceeded"),
+      runner: async () => {
+        calls += 1;
         return run({ exitCode: 1, stderr: "control failed" });
       },
       timeoutMs: 1000,
     });
-    expect(result.controls.passing).toBe(false);
+    expect(result.controls.load).toBe(false);
     expect(result.status).toBe("UNVERIFIED");
     expect(calls).toBe(1);
   });
 
-  it("verifies after a passing control", async () => {
+  it("verifies a reviewed fixture after a passing load control", async () => {
     const root = await makeRoot();
     const outputs = [run({ exitCode: 0 }), run({ stderr: "Error: usage limit exceeded" })];
     let index = 0;
     const result = await verifyInIsolation({
       root,
+      trust: "reviewed",
       simulation: simulation("usage limit exceeded"),
       runner: async () => outputs[index++] ?? run({ stderr: "Error: usage limit exceeded" }),
       timeoutMs: 1000,
     });
-    expect(result.controls).toEqual({ passing: true, failing: true });
+    expect(result.controls).toEqual({ load: true, intendedFailure: true });
     expect(result.status).toBe("TEST_VERIFIED");
   });
 });

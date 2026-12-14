@@ -131,7 +131,7 @@ describe("causal support and guards", () => {
     };
     const unsupported = runBench(input);
     expect(unsupported.scenarios[0]?.causalSupport).toBe(0);
-    expect(unsupported.scenarios[0]?.guardRecall).toBe(1);
+    expect(unsupported.scenarios[0]?.guardReach).toBe(1);
     expect(unsupported.scenarios[0]?.testVerification).toBe("verified");
     expect(unsupported.scenarios[0]?.reasoningLineRecall).toBe(1);
 

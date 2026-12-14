@@ -15,23 +15,25 @@ Inspect the predicted steps and proposed test in `.chaosmap/example/simulation.j
 
 ## Verify a prediction
 
-Review the generated test first. Verification copies the repository into a disposable directory, keeps only a small allowlisted environment (no API keys), blocks network access inside the test process, and requires a passing control test before any generated result is trusted. It is not a full sandbox, so only point it at code you trust.
+Review the generated test first. By default `verify` refuses to execute generated tests on the host and reports `UNVERIFIED`: JavaScript network guards are not a real sandbox. An explicitly reviewed fixture test can be run with `--reviewed-fixture`; even then the command copies the repository into a disposable directory, replaces `HOME` and `TMPDIR`, excludes `.env` and other secret files, and requires a load control to pass. It is not a full sandbox, so only point it at code you trust.
 
 ```bash
 npx tsx packages/cli/src/index.ts verify /path/to/repo --simulation .chaosmap/example/simulation.json
 ```
 
-- `TEST_VERIFIED`: the test failed, and the output contains the `expectedFailure` string declared with the test. The control test must also have passed.
+- `TEST_VERIFIED`: the test failed, and the output contains the `expectedFailure` string declared with the test. The load control must also have passed.
 - `UNEXPECTED_PASS`: the test passed, so the failure was not reproduced.
-- `UNVERIFIED`: no expected failure declared, a different error, a timeout, a failed control, or a process error. This path fails closed.
+- `UNVERIFIED`: no expected failure declared, a different error, a timeout, a failed control, or a process error. This path fails closed. Generated tests also land here by default because no OS sandbox is available.
 
 ## Compare results
 
 [Scenario expectations](../bench/expected.json) list files and line ranges chosen by hand for the pinned Dub revision. They still need independent review. Retrieval coverage measures which expected files appear in the top 12 BM25 matches. Reasoning coverage measures which appear in the predicted chain. Line overlap requires both the file and the line range to match. Causal support measures how many consecutive predicted steps follow a directed edge in the map. Guard checks measure whether the predicted chain reaches the source lines for known guards or missing guards. None of these scores establishes that the predicted effect occurred.
 
-Only the duplicate webhook has a saved prediction. Redis and database failures are pending.
+The bundled replay covers only the duplicate webhook; Redis and database faults are not in it.
 
 The combined historical baseline is in [benchmarks](benchmarks.md) and `bench/results-combined.json`. It is re-scored with the current expectations, and all three runs are saved artifacts, not fresh model calls.
+
+All three comparison scenarios have since been rerun live on the pinned map; their combined values are in [benchmarks](benchmarks.md).
 
 ## Development checks
 

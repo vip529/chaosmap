@@ -243,6 +243,7 @@ async function openPhone() {
   const firstEvidence = await page.locator(".evidence").innerText();
   assert.match(firstEvidence, /Upstash QStash/);
   assert.match(firstEvidence, /Data can be wrong/);
+  assert.match(await page.locator(".evidence__state").innerText(), /predicted/i);
   await within(page, ".evidence", 390, 844, "phone evidence sheet");
   assert.match(await page.locator(".source-lines").innerText(), /deduplicationId/);
   await page.screenshot({ path: `${outDir}/after-mobile-evidence.png` });

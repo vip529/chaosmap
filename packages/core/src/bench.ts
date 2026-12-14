@@ -58,7 +58,7 @@ export interface BenchScenarioResult {
   reasoningRecall: number | null;
   retrievalLineRecall: number;
   reasoningLineRecall: number | null;
-  guardRecall: number | null;
+  guardReach: number | null;
   causalSupport: number | null;
   testVerification: "verified" | "unverified" | "pending";
   modelStatus: "measured" | "pending";
@@ -237,7 +237,7 @@ export function runBench(input: BenchInput): BenchResult {
       reasoningRecall: modelSet === null ? null : modelHits / rows.length,
       retrievalLineRecall: retrievalLineHits / rows.length,
       reasoningLineRecall: refs === undefined ? null : modelLineHits / rows.length,
-      guardRecall: guards.length === 0 || refs === undefined ? null : guardHits / guards.length,
+      guardReach: guards.length === 0 || refs === undefined ? null : guardHits / guards.length,
       causalSupport,
       testVerification: input.testStatusByScenario?.[scenario.id] ?? "pending",
       modelStatus: modelSet === null ? "pending" : "measured",

@@ -705,18 +705,17 @@ export default function App() {
     const map = new Map<number, { label: string; detail: string }>();
     hops.forEach((hop, index) => {
       const previous = hops[index - 1];
-      const connected = index === 0 || (previous ? edges.has(`${previous.nodeId}->${hop.nodeId}`) : false);
-      const hasExcerpt = Boolean(evidence[hop.nodeId]);
-      const label = connected && hasExcerpt ? "Source-supported" : "Predicted";
-      const detail = !connected
-        ? "No directed graph edge from the previous step."
-        : hasExcerpt
-          ? "A directed edge and saved source lines back this step."
-          : "No saved source lines for this step.";
-      map.set(hop.hop, { label, detail });
+      const hasEdge = index > 0 && previous ? edges.has(`${previous.nodeId}->${hop.nodeId}`) : false;
+      const detail =
+        index === 0
+          ? "Entry step; there is no upstream transition to validate."
+          : hasEdge
+            ? "The map has a directed edge, but that alone is not source support."
+            : "No directed map edge. This is unknown, not a contradiction.";
+      map.set(hop.hop, { label: "Predicted", detail });
     });
     return map;
-  }, [graph, hops, evidence]);
+  }, [graph, hops]);
 
   useEffect(() => {
     if (!playing) return;

@@ -245,7 +245,7 @@ program
         );
         if (scenario.guards.length > 0) {
           console.log(
-            `guards      ${scenario.guardRecall === null ? "pending" : `${scenario.guards.filter(row => row.modelLineOverlap).length}/${scenario.guards.length}`}`,
+            `guards      ${scenario.guardReach === null ? "pending" : `${scenario.guards.filter(row => row.modelLineOverlap).length}/${scenario.guards.length}`}`,
           );
         }
         console.log(`test        ${scenario.testVerification}`);
@@ -276,10 +276,11 @@ program
   .option("--simulation <file>", "path to simulation.json")
   .option("--max-repairs <n>", "maximum Savant repair attempts", (value) => Number.parseInt(value, 10))
   .option("--timeout <ms>", "test process timeout in milliseconds", (value) => Number.parseInt(value, 10))
+  .option("--reviewed-fixture", "run an explicitly reviewed fixture test", false)
   .action(
     async (
       repoPath: string,
-      options: { simulation?: string; maxRepairs?: number; timeout?: number },
+      options: { simulation?: string; maxRepairs?: number; timeout?: number; reviewedFixture?: boolean },
     ) => {
       const root = resolve(repoPath);
       const simulationPath = options.simulation ?? join(root, ".chaosmap", "simulation.json");
@@ -291,6 +292,7 @@ program
       });
       const result = await verifyInIsolation({
         root,
+        trust: options.reviewedFixture ? "reviewed" : "generated",
         simulation,
         client,
         ...(options.maxRepairs === undefined ? {} : { maxRepairs: options.maxRepairs }),
@@ -299,7 +301,7 @@ program
       });
       console.log(`status      ${result.status}`);
       console.log(`reason      ${result.reason}`);
-      console.log(`controls    passing:${result.controls.passing} failing:${result.controls.failing}`);
+      console.log(`controls    load:${result.controls.load} intendedFailure:${result.controls.intendedFailure}`);
       console.log(`isolation   ${result.workdirRemoved ? "removed" : "kept"}`);
       console.log(`attempts    ${result.attempts}`);
       console.log(`test        ${result.filename}`);

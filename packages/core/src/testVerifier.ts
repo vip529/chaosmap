@@ -44,10 +44,11 @@ export interface VerifyTestResult {
 export interface IsolatedVerifyOptions extends Omit<VerifyTestOptions, "runner" | "testRoot"> {
   runner?: TestRunner;
   keepWorkdir?: boolean;
+  trust?: "reviewed" | "generated";
 }
 
 export interface IsolatedVerifyResult extends VerifyTestResult {
-  controls: { passing: boolean; failing: boolean };
+  controls: { load: boolean; intendedFailure: boolean };
   workdirRemoved: boolean;
 }
 
@@ -56,12 +57,16 @@ const SETUP_ERROR =
 
 const CONTROL_FILE = "control.chaosmap.test.ts";
 
-const CONTROL_TEST = `import { expect, it } from "vitest";
+function controlTest(targetFile: string): string {
+  const specifier = targetFile.startsWith(".") ? targetFile : `./${targetFile}`;
+  return `import { expect, it } from "vitest";
+import * as target from "${specifier}";
 
-it("control: the isolated runner can execute a passing test", () => {
-  expect(1 + 1).toBe(2);
+it("control: the cited module loads", () => {
+  expect(target).toBeTypeOf("object");
 });
 `;
+}
 
 const NETWORK_GUARD = `import http from "node:http";
 import https from "node:https";
@@ -95,10 +100,17 @@ function isSetupError(output: string): boolean {
   return SETUP_ERROR.test(output);
 }
 
-export function isolationEnv(base: NodeJS.ProcessEnv = process.env): Record<string, string> {
-  const allowed = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TERM"];
-  const env: Record<string, string> = { CI: "1", NODE_ENV: "test" };
-  for (const key of allowed) {
+export function isolationEnv(
+  workdir: string,
+  base: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
+  const env: Record<string, string> = {
+    CI: "1",
+    NODE_ENV: "test",
+    HOME: join(workdir, "home"),
+    TMPDIR: join(workdir, "tmp"),
+  };
+  for (const key of ["PATH", "LANG", "LC_ALL", "TERM"]) {
     const value = base[key];
     if (value !== undefined) env[key] = value;
   }
@@ -109,13 +121,18 @@ export function networkGuardSource(): string {
   return NETWORK_GUARD;
 }
 
+const SECRET_FILE = /(^|\/)(\.env(\..*)?|.*\.pem|id_rsa|id_ed25519|credentials)$/;
+
 async function createIsolationWorkdir(root: string): Promise<string> {
   const base = join(process.cwd(), ".chaosmap", "tmp");
   await mkdir(base, { recursive: true });
   const workdir = await mkdtemp(join(base, "verify-"));
+  await mkdir(join(workdir, "home"), { recursive: true });
+  await mkdir(join(workdir, "tmp"), { recursive: true });
   await cp(root, workdir, {
     recursive: true,
-    filter: (src) => !/(^|\/)(node_modules|\.git|\.chaosmap)(\/|$)/.test(src),
+    filter: (src) =>
+      !/(^|\/)(node_modules|\.git|\.chaosmap)(\/|$)/.test(src) && !SECRET_FILE.test(src),
   });
   await writeFile(join(workdir, "network-guard.mjs"), NETWORK_GUARD);
   await writeFile(join(workdir, "vitest.isolation.config.mjs"), ISOLATION_CONFIG);
@@ -320,34 +337,52 @@ export async function verifyRegressionTest(options: VerifyTestOptions): Promise<
 export async function verifyInIsolation(
   options: IsolatedVerifyOptions,
 ): Promise<IsolatedVerifyResult> {
+  const trust = options.trust ?? "generated";
   const timeoutMs = options.timeoutMs ?? 15_000;
   const log = options.log ?? (() => {});
+
+  if (trust !== "reviewed") {
+    return {
+      ...unverified(
+        "generated tests are not executed on the host: no OS sandbox with network disabled, an isolated filesystem and no credentials is available",
+        1,
+        CONTROL_FILE,
+        "",
+        "",
+      ),
+      controls: { load: false, intendedFailure: false },
+      workdirRemoved: true,
+    };
+  }
+
   const workdir = await createIsolationWorkdir(options.root);
   const vitest = await resolveVitest(options.root);
   const runner: TestRunner =
     options.runner ??
     ((file) =>
       runVitest(vitest, workdir, file, timeoutMs, {
-        env: isolationEnv(),
+        env: isolationEnv(workdir),
         config: "vitest.isolation.config.mjs",
       }));
 
   try {
-    log("running the isolated control test");
-    await writeFile(join(workdir, CONTROL_FILE), CONTROL_TEST);
-    const control = await runner(CONTROL_FILE);
+    const target = options.simulation.regressionTest?.targetRef.file ?? "src/index.ts";
+    const control = controlTest(target);
+    log("running the isolated load control");
+    await writeFile(join(workdir, CONTROL_FILE), control);
+    const controlRun = await runner(CONTROL_FILE);
     await rm(join(workdir, CONTROL_FILE), { force: true });
-    const controlOutput = [control.stdout, control.stderr].filter(Boolean).join("\n");
-    if (control.timedOut || control.exitCode !== 0) {
+    const controlOutput = [controlRun.stdout, controlRun.stderr].filter(Boolean).join("\n");
+    if (controlRun.timedOut || controlRun.exitCode !== 0) {
       return {
         ...unverified(
-          "the isolated control test did not pass, so no generated result is trusted",
+          "the isolated load control did not pass, so no result is trusted",
           1,
           CONTROL_FILE,
-          CONTROL_TEST,
+          control,
           controlOutput,
         ),
-        controls: { passing: false, failing: false },
+        controls: { load: false, intendedFailure: false },
         workdirRemoved: !options.keepWorkdir,
       };
     }
@@ -360,7 +395,7 @@ export async function verifyInIsolation(
     });
     return {
       ...result,
-      controls: { passing: true, failing: result.status === "TEST_VERIFIED" },
+      controls: { load: true, intendedFailure: result.status === "TEST_VERIFIED" },
       workdirRemoved: !options.keepWorkdir,
     };
   } finally {

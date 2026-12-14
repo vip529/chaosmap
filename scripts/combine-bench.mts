@@ -1,6 +1,13 @@
+import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { runBench, type BenchExpectedFile, type BenchScenarioResult } from "../packages/core/src/bench.ts";
+import MiniSearch from "minisearch";
+import {
+  parsePackedSnapshot,
+  runBench,
+  type BenchExpectedFile,
+  type BenchScenarioResult,
+} from "../packages/core/src/bench.ts";
 
 const expected = JSON.parse(fs.readFileSync("bench/expected.json", "utf8")) as BenchExpectedFile;
 
@@ -9,6 +16,23 @@ const historical: Record<string, string> = {
   "redis-down": ".chaosmap/launch-dec14/redis-down",
   "db-timeout": ".chaosmap/launch-dec14/db-timeout",
 };
+
+interface Simulation {
+  chaosmapCommit: string;
+  trigger: { input: string; startNode?: string };
+  hops: Array<{ nodeId: string; ref: { file: string; startLine: number; endLine: number } }>;
+}
+
+interface Summary {
+  attempts?: number;
+  usage?: { promptTokens: number; completionTokens: number; totalTokens: number };
+}
+
+interface Ref {
+  file: string;
+  startLine: number;
+  endLine: number;
+}
 
 function read<T>(file: string): T {
   return JSON.parse(fs.readFileSync(file, "utf8")) as T;
@@ -21,28 +45,82 @@ function packedSnapshot(dir: string): string {
   return fs.readFileSync(path.join(packed, file), "utf8");
 }
 
-interface Summary {
-  attempts?: number;
-  usage?: { promptTokens: number; completionTokens: number; totalTokens: number };
-  hops?: number;
+function overlaps(a: Ref, b: Ref): boolean {
+  return a.file === b.file && a.startLine <= b.endLine && b.startLine <= a.endLine;
 }
 
-const combined: Array<BenchScenarioResult & { source: string; usage: Summary["usage"]; attempts?: number }> = [];
+function independentRetrieval(
+  snapshot: string,
+  query: string,
+  expectedRefs: Ref[],
+  topK: number,
+): number {
+  const chunks: Array<Ref & { id: string; text: string }> = [];
+  for (const section of parsePackedSnapshot(snapshot)) {
+    const lines = section.text.split("\n");
+    for (let index = 0; index < lines.length; index += 40) {
+      const text = lines.slice(index, index + 40).join("\n");
+      if (!text.trim()) continue;
+      chunks.push({
+        id: `${section.file}#${index}`,
+        file: section.file,
+        text,
+        startLine: index + 1,
+        endLine: Math.min(index + 40, lines.length),
+      });
+    }
+  }
+  const index = new MiniSearch({
+    fields: ["text", "file"],
+    storeFields: ["file", "startLine", "endLine"],
+    idField: "id",
+  });
+  index.addAll(chunks);
+  const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
+  const hits = index
+    .search(query, { boost: { file: 2 }, fuzzy: 0.1, prefix: true })
+    .slice(0, topK);
+  const hitRefs = hits.map((hit) => byId.get(String(hit.id))).filter((hit): hit is Ref & { id: string; text: string } => hit !== undefined);
+  return expectedRefs.filter((ref) => hitRefs.some((hit) => overlaps(hit, ref))).length / expectedRefs.length;
+}
+
+type CombinedRow = BenchScenarioResult & {
+  source: string;
+  sourceKind: "fresh" | "historical";
+  triggerMatchesScenario: boolean;
+  independentRetrievalLineRecall: number;
+  usage?: Summary["usage"];
+  attempts?: number;
+};
+
+const combined: CombinedRow[] = [];
 
 for (const scenario of expected.scenarios) {
   const finalDir = `.chaosmap/final-dec14/${scenario.id}`;
-  const source = fs.existsSync(path.join(finalDir, "simulation.json")) ? finalDir : historical[scenario.id];
+  const fresh = fs.existsSync(path.join(finalDir, "simulation.json"));
+  const source = fresh ? finalDir : historical[scenario.id];
   if (!source) {
     console.log(`pending     ${scenario.id}`);
     continue;
   }
-  const simulation = read<{
-    hops: Array<{ nodeId: string; ref: { file: string; startLine: number; endLine: number } }>;
-    regressionTest?: { targetRef: { file: string; startLine: number; endLine: number } };
-  }>(path.join(source, "simulation.json"));
+
+  const simulation = read<Simulation>(path.join(source, "simulation.json"));
+  if (simulation.chaosmapCommit !== expected.commitSha) {
+    console.log(`excluded    ${scenario.id}: commit ${simulation.chaosmapCommit.slice(0, 7)} does not match ${expected.commitSha.slice(0, 7)}`);
+    continue;
+  }
+  const startNode = simulation.hops[0]?.nodeId;
+  if (scenario.startNode && startNode !== scenario.startNode) {
+    console.log(`excluded    ${scenario.id}: start node ${startNode} does not match ${scenario.startNode}`);
+    continue;
+  }
+
+  const sourceKind = fresh ? "fresh" : "historical";
+  const triggerMatchesScenario = simulation.trigger.input === scenario.trigger;
   const graphPath = fs.existsSync(path.join(source, "chaosmap.json"))
     ? path.join(source, "chaosmap.json")
     : ".chaosmap/dub/chaosmap.json";
+  const snapshot = packedSnapshot(source);
   const summary = fs.existsSync(path.join(source, "simulate.summary.json"))
     ? read<Summary>(path.join(source, "simulate.summary.json"))
     : {};
@@ -50,47 +128,72 @@ for (const scenario of expected.scenarios) {
   const verify = fs.existsSync(verifyPath) ? read<{ status?: string }>(verifyPath) : null;
 
   const result = runBench({
-    chaosmap: JSON.parse(fs.readFileSync(graphPath, "utf8")),
-    snapshot: packedSnapshot(source),
+    chaosmap: read(graphPath),
+    snapshot,
     expected: { ...expected, scenarios: [scenario] },
     modelRefsByScenario: { [scenario.id]: simulation.hops.map((hop) => hop.ref) },
     modelNodeIdsByScenario: { [scenario.id]: simulation.hops.map((hop) => hop.nodeId) },
     testStatusByScenario: {
-      [scenario.id]:
-        verify?.status === "TEST_VERIFIED" ? "verified" : verify ? "unverified" : "pending",
+      [scenario.id]: verify?.status === "TEST_VERIFIED" ? "verified" : verify ? "unverified" : "pending",
     },
     topK: 12,
   });
 
   const row = result.scenarios[0];
   if (!row) continue;
-  combined.push({ ...row, source, usage: summary.usage, ...(summary.attempts ? { attempts: summary.attempts } : {}) });
+
+  const query = scenario.query ?? `${scenario.trigger}${scenario.startNode ? ` Start at ${scenario.startNode}.` : ""}`;
+  const independent = independentRetrieval(snapshot, query, scenario.expected, 12);
+  assert.equal(
+    Math.round(independent * 1000),
+    Math.round(row.retrievalLineRecall * 1000),
+    `${scenario.id}: independent retrieval does not match runBench`,
+  );
+
+  combined.push({
+    ...row,
+    source,
+    sourceKind,
+    triggerMatchesScenario,
+    independentRetrievalLineRecall: independent,
+    ...(summary.usage ? { usage: summary.usage } : {}),
+    ...(summary.attempts ? { attempts: summary.attempts } : {}),
+  });
   console.log(
-    `${scenario.id.padEnd(18)} source ${source}\n  retrieval lines ${row.retrievalLineRecall.toFixed(2)} | model lines ${row.reasoningLineRecall?.toFixed(2) ?? "pending"} | causal ${row.causalSupport?.toFixed(2) ?? "pending"} | guards ${row.guardRecall?.toFixed(2) ?? "pending"} | test ${row.testVerification}`,
+    `${scenario.id.padEnd(18)} ${sourceKind} ${source}\n  retrieval lines ${row.retrievalLineRecall.toFixed(2)} (independent ${independent.toFixed(2)}) | model lines ${row.reasoningLineRecall?.toFixed(2) ?? "pending"} | causal ${row.causalSupport?.toFixed(2) ?? "pending"} | guard reach ${row.guardReach?.toFixed(2) ?? "pending"} | test ${row.testVerification} | trigger match ${triggerMatchesScenario}`,
   );
 }
 
-const measured = combined.filter((row) => row.reasoningLineRecall !== null);
-const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+function mean(values: number[]): number | null {
+  return values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function summarize(rows: CombinedRow[]) {
+  const measured = rows.filter((row) => row.reasoningLineRecall !== null);
+  return {
+    scenarios: rows.length,
+    measured: measured.length,
+    retrievalLineRecall: mean(rows.map((row) => row.retrievalLineRecall)),
+    modelLineRecall: mean(measured.map((row) => row.reasoningLineRecall ?? 0)),
+    causalSupport: mean(measured.map((row) => row.causalSupport ?? 0)),
+    guardReach: mean(measured.map((row) => row.guardReach ?? 0)),
+    promptTokens: rows.reduce((sum, row) => sum + (row.usage?.promptTokens ?? 0), 0),
+    completionTokens: rows.reduce((sum, row) => sum + (row.usage?.completionTokens ?? 0), 0),
+  };
+}
+
 const output = {
-  note: "Historical saved runs, re-scored with the current expectations. Model output is not ground truth. Ground truth is pending owner review.",
+  note: "Saved runs re-scored with the current expectations. Model output is not ground truth. Ground truth is pending owner review.",
   commitSha: expected.commitSha,
   generatedAt: new Date().toISOString(),
   scenarios: combined,
   summary: {
-    scenarios: combined.length,
-    measured: measured.length,
-    retrievalLineRecall: mean(combined.map((row) => row.retrievalLineRecall)),
-    modelLineRecall: measured.length ? mean(measured.map((row) => row.reasoningLineRecall ?? 0)) : null,
-    causalSupport: measured.length
-      ? mean(measured.map((row) => row.causalSupport ?? 0))
-      : null,
-    guardRecall: measured.length ? mean(measured.map((row) => row.guardRecall ?? 0)) : null,
-    promptTokens: combined.reduce((sum, row) => sum + (row.usage?.promptTokens ?? 0), 0),
-    completionTokens: combined.reduce((sum, row) => sum + (row.usage?.completionTokens ?? 0), 0),
+    fresh: summarize(combined.filter((row) => row.sourceKind === "fresh")),
+    historical: summarize(combined.filter((row) => row.sourceKind === "historical")),
+    all: summarize(combined),
   },
 };
 
 fs.writeFileSync("bench/results-combined.json", `${JSON.stringify(output, null, 2)}\n`);
-console.log(`summary    ${JSON.stringify(output.summary)}`);
+console.log(`summary     ${JSON.stringify(output.summary)}`);
 console.log("wrote bench/results-combined.json");

@@ -1,7 +1,7 @@
 {
-  "note": "Historical saved runs, re-scored with the current expectations. Model output is not ground truth. Ground truth is pending owner review.",
+  "note": "Saved runs re-scored with the current expectations. Model output is not ground truth. Ground truth is pending owner review.",
   "commitSha": "d491d094ff6d0285916338ce9df27a21690df4e8",
-  "generatedAt": "2026-12-14T03:54:57.574Z",
+  "generatedAt": "2026-12-14T04:01:52.079Z",
   "scenarios": [
     {
       "id": "duplicate-webhook",
@@ -64,7 +64,7 @@
       "reasoningRecall": 1,
       "retrievalLineRecall": 0.6666666666666666,
       "reasoningLineRecall": 0.6666666666666666,
-      "guardRecall": 0.5,
+      "guardReach": 0.5,
       "causalSupport": 0.5,
       "testVerification": "pending",
       "modelStatus": "measured",
@@ -80,6 +80,9 @@
         "apps/web/app/(ee)/api/stripe/webhook/customer-subscription-deleted.ts"
       ],
       "source": ".chaosmap/final-dec14/duplicate-webhook",
+      "sourceKind": "fresh",
+      "triggerMatchesScenario": true,
+      "independentRetrievalLineRecall": 0.6666666666666666,
       "usage": {
         "promptTokens": 4473199,
         "completionTokens": 32232,
@@ -159,7 +162,7 @@
       "reasoningRecall": 0.75,
       "retrievalLineRecall": 0.25,
       "reasoningLineRecall": 0.5,
-      "guardRecall": 0,
+      "guardReach": 0,
       "causalSupport": 0,
       "testVerification": "pending",
       "modelStatus": "measured",
@@ -176,6 +179,9 @@
         "apps/web/app/(ee)/api/track/visit/route.ts"
       ],
       "source": ".chaosmap/final-dec14/redis-down",
+      "sourceKind": "fresh",
+      "triggerMatchesScenario": true,
+      "independentRetrievalLineRecall": 0.25,
       "usage": {
         "promptTokens": 4472517,
         "completionTokens": 23508,
@@ -236,7 +242,7 @@
       "reasoningRecall": 0.6666666666666666,
       "retrievalLineRecall": 0.6666666666666666,
       "reasoningLineRecall": 0.3333333333333333,
-      "guardRecall": 1,
+      "guardReach": 1,
       "causalSupport": 0,
       "testVerification": "pending",
       "modelStatus": "measured",
@@ -254,6 +260,9 @@
         "apps/web/lib/zod/schemas/links.ts"
       ],
       "source": ".chaosmap/final-dec14/db-timeout",
+      "sourceKind": "fresh",
+      "triggerMatchesScenario": true,
+      "independentRetrievalLineRecall": 0.6666666666666666,
       "usage": {
         "promptTokens": 4472973,
         "completionTokens": 25233,
@@ -263,13 +272,35 @@
     }
   ],
   "summary": {
-    "scenarios": 3,
-    "measured": 3,
-    "retrievalLineRecall": 0.5277777777777778,
-    "modelLineRecall": 0.49999999999999994,
-    "causalSupport": 0.16666666666666666,
-    "guardRecall": 0.5,
-    "promptTokens": 13418689,
-    "completionTokens": 80973
+    "fresh": {
+      "scenarios": 3,
+      "measured": 3,
+      "retrievalLineRecall": 0.5277777777777778,
+      "modelLineRecall": 0.49999999999999994,
+      "causalSupport": 0.16666666666666666,
+      "guardReach": 0.5,
+      "promptTokens": 13418689,
+      "completionTokens": 80973
+    },
+    "historical": {
+      "scenarios": 0,
+      "measured": 0,
+      "retrievalLineRecall": null,
+      "modelLineRecall": null,
+      "causalSupport": null,
+      "guardReach": null,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    "all": {
+      "scenarios": 3,
+      "measured": 3,
+      "retrievalLineRecall": 0.5277777777777778,
+      "modelLineRecall": 0.49999999999999994,
+      "causalSupport": 0.16666666666666666,
+      "guardReach": 0.5,
+      "promptTokens": 13418689,
+      "completionTokens": 80973
+    }
   }
 }
