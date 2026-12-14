@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ChaosMap phone demo</title>
+    <style>
+      :root {
+        --paper: #efeae0;
+        --ink: #171614;
+        --muted: #5c574e;
+        --rule: #c9c1b2;
+        --signal: #a63d26;
+        --caution: #8a6516;
+        --verified: #2f6b52;
+        --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+        --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background:
+          linear-gradient(90deg, rgba(23, 22, 20, 0.045) 1px, transparent 1px) 0 0 / 32px 32px,
+          linear-gradient(rgba(23, 22, 20, 0.045) 1px, transparent 1px) 0 0 / 32px 32px,
+          var(--paper);
+        color: var(--ink);
+        font-family: var(--sans);
+        font-size: 17px;
+        line-height: 1.62;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .sheet {
+        max-width: 430px;
+        margin: 0 auto;
+        padding: 30px 22px 44px;
+      }
+
+      .masthead {
+        border-bottom: 2px solid var(--ink);
+        padding-bottom: 20px;
+        margin-bottom: 8px;
+      }
+
+      .kicker {
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--signal);
+      }
+
+      h1 {
+        font-family: var(--serif);
+        font-size: clamp(44px, 14vw, 60px);
+        line-height: 0.95;
+        letter-spacing: -0.02em;
+        margin: 10px 0 10px;
+        font-weight: 600;
+      }
+
+      .lede {
+        font-family: var(--serif);
+        font-size: 21px;
+        line-height: 1.35;
+        margin: 0 0 14px;
+      }
+
+      .meta {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      section {
+        padding: 26px 0 22px;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .step {
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.1em;
+        color: var(--signal);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .step::after {
+        content: "";
+        height: 1px;
+        flex: 1;
+        background: var(--rule);
+      }
+
+      h2 {
+        font-family: var(--serif);
+        font-size: 27px;
+        line-height: 1.18;
+        margin: 10px 0 10px;
+        font-weight: 600;
+      }
+
+      p {
+        margin: 0 0 12px;
+      }
+
+      strong {
+        font-weight: 650;
+      }
+
+      .data {
+        font-family: var(--mono);
+        font-size: 14px;
+        background: rgba(23, 22, 20, 0.05);
+        padding: 1px 5px;
+        border-radius: 3px;
+        white-space: nowrap;
+      }
+
+      .caption {
+        font-size: 15px;
+        color: var(--muted);
+        border-left: 2px solid var(--rule);
+        padding-left: 12px;
+      }
+
+      .caution {
+        border-left: 3px solid var(--caution);
+        padding-left: 12px;
+      }
+
+      .ok {
+        color: var(--verified);
+        font-weight: 650;
+      }
+
+      .bad {
+        color: var(--signal);
+        font-weight: 650;
+      }
+
+      ol {
+        margin: 0 0 12px;
+        padding-left: 22px;
+      }
+
+      li {
+        margin-bottom: 9px;
+      }
+
+      footer {
+        padding-top: 22px;
+        font-size: 13px;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+
+      footer a {
+        color: var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="sheet">
+      <header class="masthead">
+        <div class="kicker">Offline replay, no key</div>
+        <h1>ChaosMap</h1>
+        <p class="lede">A whole repository in one request. Then we break it.</p>
+        <div class="meta">dub @ d491d09 &middot; 3 saved requests &middot; 1 saved fault</div>
+      </header>
+
+      <section aria-labelledby="cap-1">
+        <div class="step">01</div>
+        <h2 id="cap-1">One request, not a retrieval pile</h2>
+        <p>
+          2,270 files and 214,745 lines were packed into a single prompt:
+          <span class="data">2,205,048 input tokens</span> to SubQ Savant.
+        </p>
+        <p class="caption">A RAG system would chunk this. The point is that nothing was chunked.</p>
+      </section>
+
+      <section aria-labelledby="cap-2">
+        <div class="step">02</div>
+        <h2 id="cap-2">The graph is checked, not trusted</h2>
+        <p>
+          115 nodes and 245 edges came back. Every <span class="data">file:line</span> citation was
+          verified against the repository before anything was shown.
+        </p>
+        <p class="caption">One invalid citation was sent back to the model and repaired.</p>
+      </section>
+
+      <section aria-labelledby="cap-3">
+        <div class="step">03</div>
+        <h2 id="cap-3">Break it: duplicate webhook</h2>
+        <p>The saved cascade has seven hops. Three of them matter most:</p>
+        <ol>
+          <li>
+            <strong>QStash publish.</strong> No <span class="data">deduplicationId</span>. The source
+            still has a TODO for it.
+          </li>
+          <li>
+            <strong>Callback handler.</strong> Records each delivery without keying on the event id.
+          </li>
+          <li>
+            <strong>Failure counter.</strong> Keyed by webhook, so duplicates inflate it. At the
+            threshold the workspace's webhooks get disabled.
+          </li>
+        </ol>
+        <p class="caption">
+          Real consequence: a retried delivery can look like a failing integration and switch it off.
+        </p>
+      </section>
+
+      <section aria-labelledby="cap-4">
+        <div class="step">04</div>
+        <h2 id="cap-4">A red test is not proof</h2>
+        <p>
+          <span class="ok">TEST_VERIFIED</span> is only returned when the failure output contains
+          the expected assertion declared with the test. A different error, a timeout or a missing
+          declaration returns <span class="bad">UNVERIFIED</span>.
+        </p>
+        <p class="caption">
+          The test runs in one temporary file with a 15 second timeout, then the file is deleted.
+          That is isolation and cleanup, not a sandbox.
+        </p>
+      </section>
+
+      <section aria-labelledby="cap-5">
+        <div class="step">05</div>
+        <h2 id="cap-5">What retrieval found</h2>
+        <p>
+          BM25 coverage of the source-backed expected files:
+          <span class="data">100% / 75% / 67%</span>, overall <span class="data">81%</span>.
+        </p>
+        <p class="caption">
+          Retrieval found files. It did not produce a causal cascade. Retrieval coverage and
+          reasoning accuracy are scored separately.
+        </p>
+      </section>
+
+      <section aria-labelledby="cap-6">
+        <div class="step">06</div>
+        <h2 id="cap-6">What we do not know</h2>
+        <ul class="caution">
+          <li>Model output is never treated as ground truth.</li>
+          <li>Expectations are curated from source inspection and are not yet owner-reviewed.</li>
+          <li>Reasoning is measured on 1 of 3 scenarios. The other two are labeled pending.</li>
+          <li>This is a replay of a saved run, not a live model call.</li>
+        </ul>
+      </section>
+
+      <footer>
+        Replay of <a href="https://github.com/dubinc/dub">dub</a> at d491d09. Dub is AGPL-3.0 except
+        directories marked (ee). Short source excerpts remain Dub's work. ChaosMap itself is MIT.
+        Requests: 2 map attempts (1 repair) plus 1 simulate attempt.
+      </footer>
+    </main>
+  </body>
+</html>

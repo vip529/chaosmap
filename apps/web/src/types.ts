@@ -47,31 +47,42 @@ export interface Hop {
   ref?: Ref;
 }
 
-export interface Snippet {
-  mechanism: string;
-  code: string;
+export interface BenchExpectedRow {
+  file: string;
+  startLine: number;
+  endLine: number;
+  symbol?: string;
+  reason: string;
+  ragRetrieved: boolean;
+  modelCited: boolean | null;
 }
 
-export interface BenchRow {
-  probe: string;
+export interface BenchScenarioView {
+  id: string;
   trigger: string;
-  totalHops: number;
-  ragCoveredHops: number[];
-  missedHops: number[];
-  hop1Covered: boolean;
-  downstreamRecall: number;
-  savantRecall: number;
+  query: string;
+  expected: BenchExpectedRow[];
+  retrievalRecall: number;
+  reasoningRecall: number | null;
+  modelStatus: "measured" | "pending";
   retrievedFiles: string[];
 }
 
 export interface BenchResult {
+  version: number;
   repo: string;
   commitSha: string;
   topK: number;
-  rows: BenchRow[];
+  groundTruth: {
+    method: string;
+    reviewed: boolean;
+    note: string;
+  };
+  scenarios: BenchScenarioView[];
   summary: {
-    probes: number;
-    hop1Recall: number;
-    avgDownstreamRecall: number;
+    scenarios: number;
+    measuredScenarios: number;
+    avgRetrievalRecall: number;
+    avgReasoningRecall: number | null;
   };
 }

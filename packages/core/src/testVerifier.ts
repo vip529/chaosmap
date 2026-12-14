@@ -5,32 +5,47 @@ import { packRepository } from "./packer";
 import { stripCodeFences, type SavantClient } from "./savant";
 import type { SimulationResult } from "./schemas";
 
-export interface VerifyTestOptions {
-  root: string;
-  simulation: SimulationResult;
-  client?: SavantClient;
-  maxRepairs?: number;
-  timeoutMs?: number;
-  log?: (message: string) => void;
-}
-
-export interface VerifyTestResult {
-  status: "TEST_VERIFIED" | "UNEXPECTED_PASS" | "UNVERIFIED";
-  attempts: number;
-  filename: string;
-  finalCode: string;
-  output: string;
-}
-
-interface TestRun {
+export interface TestRun {
   exitCode: number | null;
   stdout: string;
   stderr: string;
   timedOut: boolean;
 }
 
+export type TestRunner = (filename: string) => Promise<TestRun>;
+
+export interface RepairInput {
+  code: string;
+  output: string;
+  filename: string;
+}
+
+export interface VerifyTestOptions {
+  root: string;
+  simulation: SimulationResult;
+  client?: SavantClient;
+  maxRepairs?: number;
+  timeoutMs?: number;
+  runner?: TestRunner;
+  repair?: (input: RepairInput) => Promise<string>;
+  log?: (message: string) => void;
+}
+
+export interface VerifyTestResult {
+  status: "TEST_VERIFIED" | "UNEXPECTED_PASS" | "UNVERIFIED";
+  reason: string;
+  attempts: number;
+  filename: string;
+  finalCode: string;
+  output: string;
+}
+
 const SETUP_ERROR =
-  /Failed to resolve import|Cannot find module|SyntaxError|Transform failed|No test suite found|failed to load|Could not resolve/i;
+  /Failed to resolve import|Cannot find module|SyntaxError|Transform failed|No test suite found|failed to load|Could not resolve|Startup Error/i;
+
+function isSetupError(output: string): boolean {
+  return SETUP_ERROR.test(output);
+}
 
 async function resolveVitest(start: string): Promise<string> {
   let dir = start;
@@ -47,7 +62,12 @@ async function resolveVitest(start: string): Promise<string> {
   }
 }
 
-function runVitest(binary: string, cwd: string, relativeTest: string, timeoutMs: number): Promise<TestRun> {
+function runVitest(
+  binary: string,
+  cwd: string,
+  relativeTest: string,
+  timeoutMs: number,
+): Promise<TestRun> {
   return new Promise((resolve) => {
     const child = spawn(binary, ["run", relativeTest], {
       cwd,
@@ -77,12 +97,10 @@ function runVitest(binary: string, cwd: string, relativeTest: string, timeoutMs:
   });
 }
 
-async function repairTest(
+async function repairWithSavant(
   client: SavantClient,
   root: string,
-  code: string,
-  output: string,
-  filename: string,
+  input: RepairInput,
 ): Promise<string> {
   const pack = await packRepository({
     root,
@@ -98,10 +116,15 @@ async function repairTest(
     },
     {
       role: "user",
-      content: `The test file ${filename} failed to load or run.\n\nTEST FILE\n${code}\n\nERROR OUTPUT\n${output.slice(0, 6000)}\n\nRELEVANT SOURCE\n${pack.text}`,
+      content: `The test file ${input.filename} failed to load or run.\n\nTEST FILE\n${input.code}\n\nERROR OUTPUT\n${input.output.slice(0, 6000)}\n\nRELEVANT SOURCE\n${pack.text}`,
     },
   ]);
   return stripCodeFences(response.content);
+}
+
+async function createVitestRunner(root: string, timeoutMs: number): Promise<TestRunner> {
+  const vitest = await resolveVitest(root);
+  return (file) => runVitest(vitest, root, file, timeoutMs);
 }
 
 export async function verifyRegressionTest(options: VerifyTestOptions): Promise<VerifyTestResult> {
@@ -111,11 +134,16 @@ export async function verifyRegressionTest(options: VerifyTestOptions): Promise<
   const maxRepairs = options.maxRepairs ?? 2;
   const timeoutMs = options.timeoutMs ?? 15_000;
   const log = options.log ?? (() => {});
+  const expectedFailure = regressionTest.expectedFailure;
   const filename = basename(regressionTest.filename).endsWith(".chaosmap.test.ts")
     ? basename(regressionTest.filename)
     : `${basename(regressionTest.filename).replace(/\.[^.]+$/, "")}.chaosmap.test.ts`;
   const path = join(options.root, filename);
-  const vitest = await resolveVitest(options.root);
+  const runner: TestRunner = options.runner ?? (await createVitestRunner(options.root, timeoutMs));
+  const client = options.client;
+  const repair =
+    options.repair ??
+    (client ? (input: RepairInput) => repairWithSavant(client, options.root, input) : undefined);
 
   let code = regressionTest.code;
   let output = "";
@@ -123,29 +151,98 @@ export async function verifyRegressionTest(options: VerifyTestOptions): Promise<
   for (let attempt = 1; attempt <= maxRepairs + 1; attempt += 1) {
     log(`running regression test attempt ${attempt}/${maxRepairs + 1}`);
     await writeFile(path, code);
-    const run = await runVitest(vitest, options.root, filename, timeoutMs);
-    await rm(path, { force: true });
+    let run: TestRun;
+    try {
+      run = await runner(filename);
+    } catch (error) {
+      return {
+        status: "UNVERIFIED",
+        reason: `test runner failed: ${error instanceof Error ? error.message : String(error)}`,
+        attempts: attempt,
+        filename,
+        finalCode: code,
+        output,
+      };
+    } finally {
+      await rm(path, { force: true });
+    }
     output = [run.stdout, run.stderr].filter(Boolean).join("\n");
 
     if (run.timedOut) {
       return {
         status: "UNVERIFIED",
+        reason: `test process timed out after ${timeoutMs}ms`,
         attempts: attempt,
         filename,
         finalCode: code,
-        output: `${output}\n[timed out after ${timeoutMs}ms]`,
+        output,
+      };
+    }
+    if (run.exitCode === null) {
+      return {
+        status: "UNVERIFIED",
+        reason: "test process did not report an exit code",
+        attempts: attempt,
+        filename,
+        finalCode: code,
+        output,
       };
     }
     if (run.exitCode === 0) {
-      return { status: "UNEXPECTED_PASS", attempts: attempt, filename, finalCode: code, output };
+      return {
+        status: "UNEXPECTED_PASS",
+        reason: "test passed, so the failure was not reproduced",
+        attempts: attempt,
+        filename,
+        finalCode: code,
+        output,
+      };
     }
-    if (!SETUP_ERROR.test(output)) {
-      return { status: "TEST_VERIFIED", attempts: attempt, filename, finalCode: code, output };
+    if (isSetupError(output)) {
+      if (attempt > maxRepairs) break;
+      if (!repair) break;
+      log("test failed to load, asking for a repair");
+      code = await repair({ code, output, filename });
+      continue;
     }
-    if (!options.client || attempt > maxRepairs) break;
-    log("test failed to load, asking Savant to repair it");
-    code = await repairTest(options.client, options.root, code, output, filename);
+    if (!expectedFailure) {
+      return {
+        status: "UNVERIFIED",
+        reason: "no expected failure was declared, so the failure cannot be attributed",
+        attempts: attempt,
+        filename,
+        finalCode: code,
+        output,
+      };
+    }
+    if (!output.toLowerCase().includes(expectedFailure.toLowerCase())) {
+      return {
+        status: "UNVERIFIED",
+        reason: `failure did not match the expected assertion "${expectedFailure}"`,
+        attempts: attempt,
+        filename,
+        finalCode: code,
+        output,
+      };
+    }
+    return {
+      status: "TEST_VERIFIED",
+      reason: `reproduced the expected failure: ${expectedFailure}`,
+      attempts: attempt,
+      filename,
+      finalCode: code,
+      output,
+    };
   }
 
-  return { status: "UNVERIFIED", attempts: maxRepairs + 1, filename, finalCode: code, output };
+  return {
+    status: "UNVERIFIED",
+    reason: isSetupError(output)
+      ? "test kept failing to load after repairs"
+      : "no verified failure was reproduced",
+    attempts: maxRepairs + 1,
+    filename,
+    finalCode: code,
+    output,
+  };
 }

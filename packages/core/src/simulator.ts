@@ -15,6 +15,7 @@ export const RegressionTestSchema = z.object({
   filename: z.string().min(1),
   framework: z.enum(["vitest", "jest"]),
   code: z.string().min(1),
+  expectedFailure: z.string().min(1).optional(),
   targetRef: z.object({
     file: z.string().min(1),
     startLine: z.number().int().positive(),

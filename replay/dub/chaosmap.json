@@ -1,0 +1,3974 @@
+{
+  "version": 1,
+  "repo": {
+    "name": "dub",
+    "commitSha": "d491d094ff6d0285916338ce9df27a21690df4e8",
+    "root": "."
+  },
+  "generatedAt": "2026-12-10T02:55:05.301Z",
+  "model": "subq-savant-1.4",
+  "nodes": [
+    {
+      "id": "middleware:edge-router",
+      "type": "middleware",
+      "name": "Next.js middleware (host router)",
+      "ref": {
+        "file": "apps/web/middleware.ts",
+        "startLine": 27,
+        "endLine": 74,
+        "symbol": "middleware"
+      }
+    },
+    {
+      "id": "middleware:link-redirect",
+      "type": "middleware",
+      "name": "Link redirect middleware",
+      "ref": {
+        "file": "apps/web/lib/middleware/link.ts",
+        "startLine": 41,
+        "endLine": 614,
+        "symbol": "LinkMiddleware"
+      }
+    },
+    {
+      "id": "middleware:app",
+      "type": "middleware",
+      "name": "App dashboard middleware",
+      "ref": {
+        "file": "apps/web/lib/middleware/app.ts",
+        "startLine": 21,
+        "endLine": 120,
+        "symbol": "AppMiddleware"
+      }
+    },
+    {
+      "id": "middleware:api-rewrite",
+      "type": "middleware",
+      "name": "API host rewrite",
+      "ref": {
+        "file": "apps/web/lib/middleware/api.ts",
+        "startLine": 4,
+        "endLine": 16,
+        "symbol": "ApiMiddleware"
+      }
+    },
+    {
+      "id": "middleware:axiom-logging",
+      "type": "middleware",
+      "name": "Axiom route logging wrappers",
+      "ref": {
+        "file": "apps/web/lib/axiom/server.ts",
+        "startLine": 42,
+        "endLine": 64,
+        "symbol": "withAxiomBodyLog"
+      }
+    },
+    {
+      "id": "middleware:with-cron",
+      "type": "middleware",
+      "name": "withCron (QStash / Vercel cron verification)",
+      "ref": {
+        "file": "apps/web/lib/cron/with-cron.ts",
+        "startLine": 23,
+        "endLine": 76,
+        "symbol": "withCron"
+      }
+    },
+    {
+      "id": "auth:with-workspace",
+      "type": "auth_guard",
+      "name": "withWorkspace (API key / session guard)",
+      "ref": {
+        "file": "apps/web/lib/auth/workspace.ts",
+        "startLine": 65,
+        "endLine": 578,
+        "symbol": "withWorkspace"
+      }
+    },
+    {
+      "id": "auth:with-session",
+      "type": "auth_guard",
+      "name": "withSession (user session guard)",
+      "ref": {
+        "file": "apps/web/lib/auth/session.ts",
+        "startLine": 25,
+        "endLine": 136,
+        "symbol": "withSession"
+      }
+    },
+    {
+      "id": "auth:with-publishable-key",
+      "type": "auth_guard",
+      "name": "withPublishableKey",
+      "ref": {
+        "file": "apps/web/lib/auth/publishable-key.ts",
+        "startLine": 26,
+        "endLine": 159,
+        "symbol": "withPublishableKey"
+      }
+    },
+    {
+      "id": "api:/links",
+      "type": "api_route",
+      "name": "Links API (list/create)",
+      "ref": {
+        "file": "apps/web/app/api/links/route.ts",
+        "startLine": 24,
+        "endLine": 113,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/links/[linkId]",
+      "type": "api_route",
+      "name": "Link detail API (get/update/delete)",
+      "ref": {
+        "file": "apps/web/app/api/links/[linkId]/route.ts",
+        "startLine": 25,
+        "endLine": 248,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/links/bulk",
+      "type": "api_route",
+      "name": "Bulk links API",
+      "ref": {
+        "file": "apps/web/app/api/links/bulk/route.ts",
+        "startLine": 34,
+        "endLine": 599,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/links/export",
+      "type": "api_route",
+      "name": "Links CSV export",
+      "ref": {
+        "file": "apps/web/app/api/links/export/route.ts",
+        "startLine": 22,
+        "endLine": 96,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/links/metatags",
+      "type": "api_route",
+      "name": "Link metatags scraper",
+      "ref": {
+        "file": "apps/web/app/api/links/metatags/route.ts",
+        "startLine": 9,
+        "endLine": 51,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/track/click",
+      "type": "api_route",
+      "name": "Track click",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/click/route.ts",
+        "startLine": 37,
+        "endLine": 145,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/track/lead",
+      "type": "api_route",
+      "name": "Track lead",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/lead/route.ts",
+        "startLine": 10,
+        "endLine": 65,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/track/sale",
+      "type": "api_route",
+      "name": "Track sale",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/sale/route.ts",
+        "startLine": 10,
+        "endLine": 69,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/track/open",
+      "type": "api_route",
+      "name": "Track deep link open",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/open/route.ts",
+        "startLine": 23,
+        "endLine": 200,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/track/lead/client",
+      "type": "api_route",
+      "name": "Client-side lead tracking",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/lead/client/route.ts",
+        "startLine": 14,
+        "endLine": 60,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/track/sale/client",
+      "type": "api_route",
+      "name": "Client-side sale tracking",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/sale/client/route.ts",
+        "startLine": 14,
+        "endLine": 73,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/analytics",
+      "type": "api_route",
+      "name": "Analytics API",
+      "ref": {
+        "file": "apps/web/app/api/analytics/route.ts",
+        "startLine": 16,
+        "endLine": 115,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/analytics/dashboard",
+      "type": "api_route",
+      "name": "Public dashboard analytics",
+      "ref": {
+        "file": "apps/web/app/api/analytics/dashboard/route.ts",
+        "startLine": 17,
+        "endLine": 202,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/events",
+      "type": "api_route",
+      "name": "Events API",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/events/route.ts",
+        "startLine": 12,
+        "endLine": 85,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/customers",
+      "type": "api_route",
+      "name": "Customers API",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/customers/route.ts",
+        "startLine": 22,
+        "endLine": 128,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/customers/[id]",
+      "type": "api_route",
+      "name": "Customer detail API",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/customers/[id]/route.ts",
+        "startLine": 20,
+        "endLine": 193,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/domains",
+      "type": "api_route",
+      "name": "Domains API",
+      "ref": {
+        "file": "apps/web/app/api/domains/route.ts",
+        "startLine": 23,
+        "endLine": 266,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/domains/[domain]",
+      "type": "api_route",
+      "name": "Domain detail API",
+      "ref": {
+        "file": "apps/web/app/api/domains/[domain]/route.ts",
+        "startLine": 29,
+        "endLine": 289,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/folders",
+      "type": "api_route",
+      "name": "Folders API",
+      "ref": {
+        "file": "apps/web/app/api/folders/route.ts",
+        "startLine": 18,
+        "endLine": 133,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/tags",
+      "type": "api_route",
+      "name": "Tags API",
+      "ref": {
+        "file": "apps/web/app/api/tags/route.ts",
+        "startLine": 15,
+        "endLine": 147,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/tokens",
+      "type": "api_route",
+      "name": "Workspace API keys",
+      "ref": {
+        "file": "apps/web/app/api/tokens/route.ts",
+        "startLine": 26,
+        "endLine": 177,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/webhooks",
+      "type": "api_route",
+      "name": "Webhooks API",
+      "ref": {
+        "file": "apps/web/app/api/webhooks/route.ts",
+        "startLine": 18,
+        "endLine": 105,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/workspaces/[idOrSlug]",
+      "type": "api_route",
+      "name": "Workspace API",
+      "ref": {
+        "file": "apps/web/app/api/workspaces/[idOrSlug]/route.ts",
+        "startLine": 48,
+        "endLine": 302,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/oauth/token",
+      "type": "api_route",
+      "name": "OAuth token endpoint",
+      "ref": {
+        "file": "apps/web/app/api/oauth/token/route.ts",
+        "startLine": 11,
+        "endLine": 30,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/oauth/authorize",
+      "type": "api_route",
+      "name": "OAuth authorize",
+      "ref": {
+        "file": "apps/web/app/api/oauth/authorize/route.ts",
+        "startLine": 17,
+        "endLine": 133,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/oauth/userinfo",
+      "type": "api_route",
+      "name": "OAuth userinfo",
+      "ref": {
+        "file": "apps/web/app/api/oauth/userinfo/route.ts",
+        "startLine": 16,
+        "endLine": 76,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/qr",
+      "type": "api_route",
+      "name": "QR code generator",
+      "ref": {
+        "file": "apps/web/app/api/qr/route.tsx",
+        "startLine": 20,
+        "endLine": 84,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "api:/ai/completion",
+      "type": "api_route",
+      "name": "AI completion",
+      "ref": {
+        "file": "apps/web/app/api/ai/completion/route.ts",
+        "startLine": 20,
+        "endLine": 59,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/ai/support-chat",
+      "type": "api_route",
+      "name": "AI support chat",
+      "ref": {
+        "file": "apps/web/app/api/ai/support-chat/route.ts",
+        "startLine": 39,
+        "endLine": 242,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/ai/sync-embeddings",
+      "type": "api_route",
+      "name": "Docs embeddings sync",
+      "ref": {
+        "file": "apps/web/app/api/ai/sync-embeddings/route.ts",
+        "startLine": 32,
+        "endLine": 76,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/jobs/process/[jobName]",
+      "type": "api_route",
+      "name": "Background job executor",
+      "ref": {
+        "file": "apps/web/app/api/jobs/process/[jobName]/route.ts",
+        "startLine": 11,
+        "endLine": 106,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "api:/webhooks/callback",
+      "type": "api_route",
+      "name": "QStash webhook delivery callback",
+      "ref": {
+        "file": "apps/web/app/api/webhooks/callback/route.ts",
+        "startLine": 21,
+        "endLine": 85,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "webhook:stripe-integration",
+      "type": "webhook",
+      "name": "Stripe Connect integration webhook",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/integration/webhook/route.ts",
+        "startLine": 30,
+        "endLine": 198,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "webhook:stripe-platform",
+      "type": "webhook",
+      "name": "Stripe platform billing webhook",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/webhook/route.ts",
+        "startLine": 31,
+        "endLine": 100,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "webhook:shopify",
+      "type": "webhook",
+      "name": "Shopify integration webhook",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/shopify/integration/webhook/route.ts",
+        "startLine": 26,
+        "endLine": 154,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "webhook:shopify-pixel",
+      "type": "webhook",
+      "name": "Shopify pixel event",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/shopify/pixel/route.ts",
+        "startLine": 21,
+        "endLine": 82,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "webhook:hubspot",
+      "type": "webhook",
+      "name": "HubSpot webhook receiver",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/hubspot/webhook/route.ts",
+        "startLine": 12,
+        "endLine": 73,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "webhook:appsflyer",
+      "type": "webhook",
+      "name": "AppsFlyer postback webhook",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/appsflyer/webhook/route.ts",
+        "startLine": 27,
+        "endLine": 176,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "webhook:singular",
+      "type": "webhook",
+      "name": "Singular postback webhook",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/singular/webhook/route.ts",
+        "startLine": 38,
+        "endLine": 113,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "webhook:cloudflare-r2",
+      "type": "webhook",
+      "name": "R2 object-created webhook",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cloudflare/webhook/r2-object-created/route.ts",
+        "startLine": 30,
+        "endLine": 62,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "worker:record-click",
+      "type": "worker",
+      "name": "Click recorder (geo/UA + fan-out)",
+      "ref": {
+        "file": "apps/web/lib/tinybird/record-click.ts",
+        "startLine": 22,
+        "endLine": 231,
+        "symbol": "recordClick"
+      }
+    },
+    {
+      "id": "worker:update-click-stats",
+      "type": "worker",
+      "name": "Click stats stream consumer",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/update-click-stats/route.ts",
+        "startLine": 264,
+        "endLine": 301,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "worker:send-link-clicked-webhooks",
+      "type": "worker",
+      "name": "link.clicked webhook dispatcher",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/send-link-clicked-webhooks/route.ts",
+        "startLine": 32,
+        "endLine": 65,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "worker:update-workspace-links-usage",
+      "type": "worker",
+      "name": "Workspace links usage stream consumer",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/update-workspace-links-usage/route.ts",
+        "startLine": 311,
+        "endLine": 339,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "worker:domain-verify",
+      "type": "worker",
+      "name": "Domain verification cron",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/verify/route.ts",
+        "startLine": 20,
+        "endLine": 87,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "worker:domain-renewal-payments",
+      "type": "worker",
+      "name": "Domain renewal payment cron",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/renewal-payments/route.ts",
+        "startLine": 25,
+        "endLine": 167,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "worker:domain-renewal-reminders",
+      "type": "worker",
+      "name": "Domain renewal reminder cron",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/renewal-reminders/route.ts",
+        "startLine": 29,
+        "endLine": 123,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "worker:domain-transfer",
+      "type": "worker",
+      "name": "Domain transfer batch worker",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/transfer/route.ts",
+        "startLine": 20,
+        "endLine": 129,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "worker:queue-retry",
+      "type": "worker",
+      "name": "Failed job republisher",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/queue/retry/route.ts",
+        "startLine": 16,
+        "endLine": 47,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "worker:sitemaps-queue",
+      "type": "worker",
+      "name": "Sitemap import fan-out",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/sitemaps/queue/route.ts",
+        "startLine": 67,
+        "endLine": 101,
+        "symbol": "handler"
+      }
+    },
+    {
+      "id": "worker:sitemaps-import",
+      "type": "worker",
+      "name": "Sitemap crawl + link creation",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/sitemaps/import/route.ts",
+        "startLine": 20,
+        "endLine": 109,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "worker:export-links",
+      "type": "worker",
+      "name": "Large links export worker",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/export/links/route.ts",
+        "startLine": 28,
+        "endLine": 156,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "worker:import-csv",
+      "type": "worker",
+      "name": "CSV import batch worker",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/import/csv/route.ts",
+        "startLine": 59,
+        "endLine": 134,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "worker:import-bitly",
+      "type": "worker",
+      "name": "Bitly import batch worker",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/import/bitly/route.ts",
+        "startLine": 14,
+        "endLine": 113,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "worker:invoice-retry",
+      "type": "worker",
+      "name": "Failed invoice retry",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/invoices/retry-failed/route.ts",
+        "startLine": 14,
+        "endLine": 92,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "worker:link-delete",
+      "type": "worker",
+      "name": "Unclaimed demo link cleanup",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/links/delete/route.ts",
+        "startLine": 12,
+        "endLine": 39,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "worker:ab-test-complete",
+      "type": "worker",
+      "name": "A/B test completion",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/links/[linkId]/complete-tests/route.ts",
+        "startLine": 8,
+        "endLine": 51,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "worker:trial-emails",
+      "type": "worker",
+      "name": "Trial marketing email cron",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/trial-emails/route.ts",
+        "startLine": 57,
+        "endLine": 63,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "worker:fx-rates",
+      "type": "worker",
+      "name": "FX rates refresh",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/fx-rates/route.ts",
+        "startLine": 11,
+        "endLine": 26,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "worker:sync-redis-resources",
+      "type": "worker",
+      "name": "Redis resource resync",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/sync-redis-resources/route.ts",
+        "startLine": 18,
+        "endLine": 41,
+        "symbol": "GET"
+      }
+    },
+    {
+      "id": "worker:workspace-delete",
+      "type": "worker",
+      "name": "Workspace deletion pipeline",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/workspaces/delete/route.ts",
+        "startLine": 13,
+        "endLine": 30,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "worker:renew-domains",
+      "type": "worker",
+      "name": "Renew domains workflow",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/workflows/renew-domains/route.ts",
+        "startLine": 38,
+        "endLine": 118,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "worker:google-ads-upload",
+      "type": "worker",
+      "name": "Google Ads conversion upload",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/google-ads/upload-conversion/route.ts",
+        "startLine": 9,
+        "endLine": 21,
+        "symbol": "POST"
+      }
+    },
+    {
+      "id": "worker:domain-deleted",
+      "type": "worker",
+      "name": "Domain deletion job",
+      "ref": {
+        "file": "apps/web/lib/jobs/handlers/domain-deleted-job.ts",
+        "startLine": 16,
+        "endLine": 106,
+        "symbol": "domainDeletedJob"
+      }
+    },
+    {
+      "id": "worker:folder-deleted",
+      "type": "worker",
+      "name": "Folder deletion job",
+      "ref": {
+        "file": "apps/web/lib/jobs/handlers/folder-deleted-job.ts",
+        "startLine": 14,
+        "endLine": 102,
+        "symbol": "folderDeletedJob"
+      }
+    },
+    {
+      "id": "worker:process-shopify-order",
+      "type": "worker",
+      "name": "Shopify order processing job",
+      "ref": {
+        "file": "apps/web/lib/jobs/handlers/process-shopify-order-job.ts",
+        "startLine": 17,
+        "endLine": 67,
+        "symbol": "processShopifyOrderJob"
+      }
+    },
+    {
+      "id": "worker:r2-notification-forwarder",
+      "type": "worker",
+      "name": "Cloudflare R2 notification forwarder",
+      "ref": {
+        "file": "packages/workers/r2-object-created/worker.js",
+        "startLine": 51,
+        "endLine": 72,
+        "symbol": "queue"
+      }
+    },
+    {
+      "id": "db:planetscale-mysql",
+      "type": "database",
+      "name": "PlanetScale MySQL (Prisma)",
+      "ref": {
+        "file": "apps/web/lib/planetscale/connection.ts",
+        "startLine": 3,
+        "endLine": 5,
+        "symbol": "conn"
+      }
+    },
+    {
+      "id": "cache:upstash-redis",
+      "type": "cache",
+      "name": "Upstash Redis",
+      "ref": {
+        "file": "apps/web/lib/upstash/redis.ts",
+        "startLine": 4,
+        "endLine": 7,
+        "symbol": "redis"
+      }
+    },
+    {
+      "id": "cache:redis-global",
+      "type": "cache",
+      "name": "Global Redis (link/click hot path)",
+      "ref": {
+        "file": "apps/web/lib/upstash/redis.ts",
+        "startLine": 25,
+        "endLine": 30,
+        "symbol": "redisGlobal"
+      }
+    },
+    {
+      "id": "cache:link-cache",
+      "type": "cache",
+      "name": "Link cache (LRU + Redis + Vercel)",
+      "ref": {
+        "file": "apps/web/lib/api/links/cache.ts",
+        "startLine": 32,
+        "endLine": 201,
+        "symbol": "LinkCache"
+      }
+    },
+    {
+      "id": "cache:token-cache",
+      "type": "cache",
+      "name": "API token cache",
+      "ref": {
+        "file": "apps/web/lib/auth/token-cache.ts",
+        "startLine": 37,
+        "endLine": 81,
+        "symbol": "TokenCache"
+      }
+    },
+    {
+      "id": "cache:record-click-cache",
+      "type": "cache",
+      "name": "Click ID dedupe cache",
+      "ref": {
+        "file": "apps/web/lib/api/links/record-click-cache.ts",
+        "startLine": 12,
+        "endLine": 39,
+        "symbol": "RecordClickCache"
+      }
+    },
+    {
+      "id": "cache:fx-rates",
+      "type": "cache",
+      "name": "FX rates hash (fxRates:usd)",
+      "ref": {
+        "file": "apps/web/lib/analytics/convert-currency.ts",
+        "startLine": 12,
+        "endLine": 12,
+        "symbol": "fxRates:usd"
+      }
+    },
+    {
+      "id": "queue:qstash",
+      "type": "queue",
+      "name": "Upstash QStash",
+      "ref": {
+        "file": "apps/web/lib/cron/index.ts",
+        "startLine": 3,
+        "endLine": 12,
+        "symbol": "qstash"
+      }
+    },
+    {
+      "id": "queue:qstash-workflows",
+      "type": "queue",
+      "name": "Upstash Workflow client",
+      "ref": {
+        "file": "apps/web/lib/jobs/send-workflows.ts",
+        "startLine": 9,
+        "endLine": 18,
+        "symbol": "workflowClient"
+      }
+    },
+    {
+      "id": "stream:link-click-events",
+      "type": "queue",
+      "name": "Redis stream link:click:events",
+      "ref": {
+        "file": "apps/web/lib/upstash/redis-streams/link-click-events.ts",
+        "startLine": 6,
+        "endLine": 8,
+        "symbol": "linkClickEventStream"
+      }
+    },
+    {
+      "id": "stream:workspace-click-events",
+      "type": "queue",
+      "name": "Redis stream workspace:click:events",
+      "ref": {
+        "file": "apps/web/lib/upstash/redis-streams/workspace-click-events.ts",
+        "startLine": 7,
+        "endLine": 9,
+        "symbol": "workspaceClickEventStream"
+      }
+    },
+    {
+      "id": "stream:workspace-links-usage",
+      "type": "queue",
+      "name": "Redis stream workspace:linksUsage:updates",
+      "ref": {
+        "file": "apps/web/lib/upstash/redis-streams/workspace-links-usage.ts",
+        "startLine": 6,
+        "endLine": 10,
+        "symbol": "workspaceLinksUsageStream"
+      }
+    },
+    {
+      "id": "table:Link",
+      "type": "table",
+      "name": "Link",
+      "ref": {
+        "file": "apps/web/prisma/schema/link.prisma",
+        "startLine": 1,
+        "endLine": 93,
+        "symbol": "model Link"
+      }
+    },
+    {
+      "id": "table:Customer",
+      "type": "table",
+      "name": "Customer",
+      "ref": {
+        "file": "apps/web/prisma/schema/customer.prisma",
+        "startLine": 1,
+        "endLine": 39,
+        "symbol": "model Customer"
+      }
+    },
+    {
+      "id": "table:Project",
+      "type": "table",
+      "name": "Project (workspace)",
+      "ref": {
+        "file": "apps/web/prisma/schema/workspace.prisma",
+        "startLine": 14,
+        "endLine": 91,
+        "symbol": "model Project"
+      }
+    },
+    {
+      "id": "table:ProjectUsers",
+      "type": "table",
+      "name": "ProjectUsers (membership)",
+      "ref": {
+        "file": "apps/web/prisma/schema/workspace.prisma",
+        "startLine": 112,
+        "endLine": 128,
+        "symbol": "model ProjectUsers"
+      }
+    },
+    {
+      "id": "table:Domain",
+      "type": "table",
+      "name": "Domain",
+      "ref": {
+        "file": "apps/web/prisma/schema/domain.prisma",
+        "startLine": 1,
+        "endLine": 27,
+        "symbol": "model Domain"
+      }
+    },
+    {
+      "id": "table:RegisteredDomain",
+      "type": "table",
+      "name": "RegisteredDomain",
+      "ref": {
+        "file": "apps/web/prisma/schema/domain.prisma",
+        "startLine": 29,
+        "endLine": 45,
+        "symbol": "model RegisteredDomain"
+      }
+    },
+    {
+      "id": "table:Webhook",
+      "type": "table",
+      "name": "Webhook",
+      "ref": {
+        "file": "apps/web/prisma/schema/webhook.prisma",
+        "startLine": 15,
+        "endLine": 38,
+        "symbol": "model Webhook"
+      }
+    },
+    {
+      "id": "table:Job",
+      "type": "table",
+      "name": "Job (outbox)",
+      "ref": {
+        "file": "apps/web/prisma/schema/job.prisma",
+        "startLine": 3,
+        "endLine": 15,
+        "symbol": "model Job"
+      }
+    },
+    {
+      "id": "table:Invoice",
+      "type": "table",
+      "name": "Invoice",
+      "ref": {
+        "file": "apps/web/prisma/schema/invoice.prisma",
+        "startLine": 19,
+        "endLine": 42,
+        "symbol": "model Invoice"
+      }
+    },
+    {
+      "id": "table:Folder",
+      "type": "table",
+      "name": "Folder",
+      "ref": {
+        "file": "apps/web/prisma/schema/folder.prisma",
+        "startLine": 17,
+        "endLine": 36,
+        "symbol": "model Folder"
+      }
+    },
+    {
+      "id": "table:RestrictedToken",
+      "type": "table",
+      "name": "RestrictedToken (API key / OAuth token)",
+      "ref": {
+        "file": "apps/web/prisma/schema/token.prisma",
+        "startLine": 16,
+        "endLine": 38,
+        "symbol": "model RestrictedToken"
+      }
+    },
+    {
+      "id": "table:Tag",
+      "type": "table",
+      "name": "Tag",
+      "ref": {
+        "file": "apps/web/prisma/schema/tag.prisma",
+        "startLine": 1,
+        "endLine": 13,
+        "symbol": "model Tag"
+      }
+    },
+    {
+      "id": "table:InstalledIntegration",
+      "type": "table",
+      "name": "InstalledIntegration",
+      "ref": {
+        "file": "apps/web/prisma/schema/integration.prisma",
+        "startLine": 30,
+        "endLine": 50,
+        "symbol": "model InstalledIntegration"
+      }
+    },
+    {
+      "id": "table:SentEmail",
+      "type": "table",
+      "name": "SentEmail",
+      "ref": {
+        "file": "apps/web/prisma/schema/workspace.prisma",
+        "startLine": 131,
+        "endLine": 139,
+        "symbol": "model SentEmail"
+      }
+    },
+    {
+      "id": "external:tinybird",
+      "type": "external_service",
+      "name": "Tinybird analytics",
+      "ref": {
+        "file": "apps/web/lib/tinybird/client.ts",
+        "startLine": 3,
+        "endLine": 6,
+        "symbol": "tb"
+      }
+    },
+    {
+      "id": "external:stripe",
+      "type": "external_service",
+      "name": "Stripe",
+      "ref": {
+        "file": "apps/web/lib/stripe/index.ts",
+        "startLine": 4,
+        "endLine": 10,
+        "symbol": "stripe"
+      }
+    },
+    {
+      "id": "external:resend",
+      "type": "external_service",
+      "name": "Resend email",
+      "ref": {
+        "file": "packages/email/src/resend/client.ts",
+        "startLine": 3,
+        "endLine": 5,
+        "symbol": "resend"
+      }
+    },
+    {
+      "id": "external:vercel-api",
+      "type": "external_service",
+      "name": "Vercel Domains API",
+      "ref": {
+        "file": "apps/web/lib/api/domains/add-domain-vercel.ts",
+        "startLine": 5,
+        "endLine": 39,
+        "symbol": "addDomainToVercel"
+      }
+    },
+    {
+      "id": "external:dynadot",
+      "type": "external_service",
+      "name": "Dynadot registrar API",
+      "ref": {
+        "file": "apps/web/lib/dynadot/client.ts",
+        "startLine": 14,
+        "endLine": 79,
+        "symbol": "DynadotClient"
+      }
+    },
+    {
+      "id": "external:plain",
+      "type": "external_service",
+      "name": "Plain support",
+      "ref": {
+        "file": "apps/web/lib/plain/client.ts",
+        "startLine": 3,
+        "endLine": 5,
+        "symbol": "plain"
+      }
+    },
+    {
+      "id": "external:slack",
+      "type": "external_service",
+      "name": "Slack",
+      "ref": {
+        "file": "apps/web/lib/slack/client.ts",
+        "startLine": 6,
+        "endLine": 15,
+        "symbol": "getSlackClient"
+      }
+    },
+    {
+      "id": "external:hubspot",
+      "type": "external_service",
+      "name": "HubSpot CRM",
+      "ref": {
+        "file": "apps/web/lib/integrations/hubspot/api.ts",
+        "startLine": 8,
+        "endLine": 135,
+        "symbol": "HubSpotApi"
+      }
+    },
+    {
+      "id": "external:google-ads",
+      "type": "external_service",
+      "name": "Google Ads / Data Manager",
+      "ref": {
+        "file": "apps/web/lib/integrations/google-ads/api.ts",
+        "startLine": 205,
+        "endLine": 504,
+        "symbol": "GoogleAdsApi"
+      }
+    },
+    {
+      "id": "external:currencyapi",
+      "type": "external_service",
+      "name": "CurrencyAPI",
+      "ref": {
+        "file": "apps/web/lib/currencyapi/client.ts",
+        "startLine": 5,
+        "endLine": 23,
+        "symbol": "CurrencyApiClient"
+      }
+    },
+    {
+      "id": "external:anthropic",
+      "type": "external_service",
+      "name": "Anthropic",
+      "ref": {
+        "file": "apps/web/app/api/ai/completion/route.ts",
+        "startLine": 30,
+        "endLine": 39,
+        "symbol": "anthropic"
+      }
+    },
+    {
+      "id": "external:upstash-vector",
+      "type": "external_service",
+      "name": "Upstash Vector",
+      "ref": {
+        "file": "apps/web/lib/upstash/vector.ts",
+        "startLine": 3,
+        "endLine": 6,
+        "symbol": "vectorIndex"
+      }
+    },
+    {
+      "id": "external:r2-storage",
+      "type": "external_service",
+      "name": "Cloudflare R2 object storage",
+      "ref": {
+        "file": "apps/web/lib/storage.ts",
+        "startLine": 17,
+        "endLine": 27,
+        "symbol": "StorageClient"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "middleware:edge-router",
+      "to": "middleware:app",
+      "kind": "http",
+      "ref": {
+        "file": "apps/web/middleware.ts",
+        "startLine": 35,
+        "endLine": 37
+      }
+    },
+    {
+      "id": "e2",
+      "from": "middleware:edge-router",
+      "to": "middleware:api-rewrite",
+      "kind": "http",
+      "ref": {
+        "file": "apps/web/middleware.ts",
+        "startLine": 40,
+        "endLine": 42
+      }
+    },
+    {
+      "id": "e3",
+      "from": "middleware:edge-router",
+      "to": "middleware:link-redirect",
+      "kind": "http",
+      "ref": {
+        "file": "apps/web/middleware.ts",
+        "startLine": 69,
+        "endLine": 73
+      }
+    },
+    {
+      "id": "e4",
+      "from": "middleware:link-redirect",
+      "to": "cache:link-cache",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/middleware/link.ts",
+        "startLine": 87,
+        "endLine": 95
+      }
+    },
+    {
+      "id": "e5",
+      "from": "middleware:link-redirect",
+      "to": "db:planetscale-mysql",
+      "kind": "queries",
+      "ref": {
+        "file": "apps/web/lib/middleware/link.ts",
+        "startLine": 97,
+        "endLine": 101
+      }
+    },
+    {
+      "id": "e6",
+      "from": "middleware:link-redirect",
+      "to": "table:Link",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/planetscale/get-link-via-edge.ts",
+        "startLine": 25,
+        "endLine": 29
+      }
+    },
+    {
+      "id": "e7",
+      "from": "middleware:link-redirect",
+      "to": "worker:record-click",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/middleware/link.ts",
+        "startLine": 590,
+        "endLine": 601
+      }
+    },
+    {
+      "id": "e8",
+      "from": "worker:record-click",
+      "to": "stream:link-click-events",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/lib/tinybird/record-click.ts",
+        "startLine": 187,
+        "endLine": 191
+      }
+    },
+    {
+      "id": "e9",
+      "from": "worker:record-click",
+      "to": "stream:workspace-click-events",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/lib/tinybird/record-click.ts",
+        "startLine": 194,
+        "endLine": 194
+      }
+    },
+    {
+      "id": "e10",
+      "from": "worker:record-click",
+      "to": "external:tinybird",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/tinybird/record-click.ts",
+        "startLine": 168,
+        "endLine": 177
+      }
+    },
+    {
+      "id": "e11",
+      "from": "worker:record-click",
+      "to": "cache:record-click-cache",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/tinybird/record-click.ts",
+        "startLine": 180,
+        "endLine": 185
+      }
+    },
+    {
+      "id": "e12",
+      "from": "worker:record-click",
+      "to": "cache:upstash-redis",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/tinybird/record-click.ts",
+        "startLine": 162,
+        "endLine": 162
+      }
+    },
+    {
+      "id": "e13",
+      "from": "middleware:link-redirect",
+      "to": "cache:record-click-cache",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/middleware/link.ts",
+        "startLine": 164,
+        "endLine": 169
+      }
+    },
+    {
+      "id": "e14",
+      "from": "middleware:app",
+      "to": "cache:upstash-redis",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/middleware/app.ts",
+        "startLine": 67,
+        "endLine": 67
+      }
+    },
+    {
+      "id": "e15",
+      "from": "auth:with-workspace",
+      "to": "cache:token-cache",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/auth/workspace.ts",
+        "startLine": 178,
+        "endLine": 180
+      }
+    },
+    {
+      "id": "e16",
+      "from": "auth:with-workspace",
+      "to": "table:RestrictedToken",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/auth/workspace.ts",
+        "startLine": 224,
+        "endLine": 227
+      }
+    },
+    {
+      "id": "e17",
+      "from": "auth:with-workspace",
+      "to": "table:Project",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/auth/workspace.ts",
+        "startLine": 360,
+        "endLine": 377
+      }
+    },
+    {
+      "id": "e18",
+      "from": "auth:with-workspace",
+      "to": "db:planetscale-mysql",
+      "kind": "queries",
+      "ref": {
+        "file": "apps/web/lib/auth/workspace.ts",
+        "startLine": 360,
+        "endLine": 377
+      }
+    },
+    {
+      "id": "e19",
+      "from": "auth:with-workspace",
+      "to": "middleware:axiom-logging",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/auth/workspace.ts",
+        "startLine": 81,
+        "endLine": 84
+      }
+    },
+    {
+      "id": "e20",
+      "from": "auth:with-workspace",
+      "to": "cache:upstash-redis",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/auth/workspace.ts",
+        "startLine": 266,
+        "endLine": 270
+      }
+    },
+    {
+      "id": "e21",
+      "from": "auth:with-session",
+      "to": "db:planetscale-mysql",
+      "kind": "queries",
+      "ref": {
+        "file": "apps/web/lib/auth/session.ts",
+        "startLine": 51,
+        "endLine": 58
+      }
+    },
+    {
+      "id": "e22",
+      "from": "auth:with-session",
+      "to": "cache:upstash-redis",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/auth/session.ts",
+        "startLine": 73,
+        "endLine": 76
+      }
+    },
+    {
+      "id": "e23",
+      "from": "auth:with-publishable-key",
+      "to": "table:Project",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/auth/publishable-key.ts",
+        "startLine": 79,
+        "endLine": 83
+      }
+    },
+    {
+      "id": "e24",
+      "from": "auth:with-publishable-key",
+      "to": "cache:upstash-redis",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/auth/publishable-key.ts",
+        "startLine": 62,
+        "endLine": 65
+      }
+    },
+    {
+      "id": "e25",
+      "from": "middleware:with-cron",
+      "to": "queue:qstash",
+      "kind": "consumes",
+      "ref": {
+        "file": "apps/web/lib/cron/with-cron.ts",
+        "startLine": 43,
+        "endLine": 47
+      }
+    },
+    {
+      "id": "e26",
+      "from": "middleware:with-cron",
+      "to": "middleware:axiom-logging",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/cron/with-cron.ts",
+        "startLine": 24,
+        "endLine": 25
+      }
+    },
+    {
+      "id": "e27",
+      "from": "auth:with-workspace",
+      "to": "api:/links",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/links/route.ts",
+        "startLine": 56,
+        "endLine": 56
+      }
+    },
+    {
+      "id": "e28",
+      "from": "api:/links",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/api/links/route.ts",
+        "startLine": 88,
+        "endLine": 88
+      }
+    },
+    {
+      "id": "e29",
+      "from": "api:/links",
+      "to": "table:Link",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/api/links/route.ts",
+        "startLine": 34,
+        "endLine": 44
+      }
+    },
+    {
+      "id": "e30",
+      "from": "api:/links",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/lib/api/links/create-link.ts",
+        "startLine": 174,
+        "endLine": 182
+      }
+    },
+    {
+      "id": "e31",
+      "from": "api:/links",
+      "to": "cache:link-cache",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/links/create-link.ts",
+        "startLine": 143,
+        "endLine": 143
+      }
+    },
+    {
+      "id": "e32",
+      "from": "api:/links",
+      "to": "external:tinybird",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/links/create-link.ts",
+        "startLine": 146,
+        "endLine": 146
+      }
+    },
+    {
+      "id": "e33",
+      "from": "api:/links",
+      "to": "stream:workspace-links-usage",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/lib/api/links/create-link.ts",
+        "startLine": 185,
+        "endLine": 190
+      }
+    },
+    {
+      "id": "e34",
+      "from": "auth:with-workspace",
+      "to": "api:/links/[linkId]",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/links/[linkId]/route.ts",
+        "startLine": 74,
+        "endLine": 74
+      }
+    },
+    {
+      "id": "e35",
+      "from": "api:/links/[linkId]",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/api/links/[linkId]/route.ts",
+        "startLine": 173,
+        "endLine": 180
+      }
+    },
+    {
+      "id": "e36",
+      "from": "api:/links/[linkId]",
+      "to": "cache:link-cache",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/links/update-link.ts",
+        "startLine": 175,
+        "endLine": 179
+      }
+    },
+    {
+      "id": "e37",
+      "from": "api:/links/[linkId]",
+      "to": "external:tinybird",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/links/update-link.ts",
+        "startLine": 181,
+        "endLine": 182
+      }
+    },
+    {
+      "id": "e38",
+      "from": "api:/links/[linkId]",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/lib/api/links/update-link.ts",
+        "startLine": 204,
+        "endLine": 207
+      }
+    },
+    {
+      "id": "e39",
+      "from": "api:/links/[linkId]",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/links/delete-link.ts",
+        "startLine": 20,
+        "endLine": 24
+      }
+    },
+    {
+      "id": "e40",
+      "from": "auth:with-workspace",
+      "to": "api:/links/bulk",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/links/bulk/route.ts",
+        "startLine": 34,
+        "endLine": 34
+      }
+    },
+    {
+      "id": "e41",
+      "from": "api:/links/bulk",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/api/links/bulk/route.ts",
+        "startLine": 266,
+        "endLine": 267
+      }
+    },
+    {
+      "id": "e42",
+      "from": "api:/links/bulk",
+      "to": "stream:workspace-links-usage",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/lib/api/links/bulk-create-links.ts",
+        "startLine": 229,
+        "endLine": 233
+      }
+    },
+    {
+      "id": "e43",
+      "from": "api:/links/bulk",
+      "to": "external:tinybird",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/links/propagate-bulk-link-changes.ts",
+        "startLine": 12,
+        "endLine": 17
+      }
+    },
+    {
+      "id": "e44",
+      "from": "api:/links/bulk",
+      "to": "cache:link-cache",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/links/propagate-bulk-link-changes.ts",
+        "startLine": 13,
+        "endLine": 15
+      }
+    },
+    {
+      "id": "e45",
+      "from": "auth:with-workspace",
+      "to": "api:/links/export",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/links/export/route.ts",
+        "startLine": 22,
+        "endLine": 22
+      }
+    },
+    {
+      "id": "e46",
+      "from": "api:/links/export",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/app/api/links/export/route.ts",
+        "startLine": 50,
+        "endLine": 57
+      }
+    },
+    {
+      "id": "e47",
+      "from": "api:/links/metatags",
+      "to": "cache:upstash-redis",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/api/links/metatags/utils.ts",
+        "startLine": 221,
+        "endLine": 221
+      }
+    },
+    {
+      "id": "e48",
+      "from": "api:/track/click",
+      "to": "worker:record-click",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/click/route.ts",
+        "startLine": 123,
+        "endLine": 134
+      }
+    },
+    {
+      "id": "e49",
+      "from": "api:/track/click",
+      "to": "cache:link-cache",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/click/route.ts",
+        "startLine": 45,
+        "endLine": 53
+      }
+    },
+    {
+      "id": "e50",
+      "from": "api:/track/click",
+      "to": "db:planetscale-mysql",
+      "kind": "queries",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/click/route.ts",
+        "startLine": 61,
+        "endLine": 77
+      }
+    },
+    {
+      "id": "e51",
+      "from": "api:/track/open",
+      "to": "worker:record-click",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/open/route.ts",
+        "startLine": 128,
+        "endLine": 140
+      }
+    },
+    {
+      "id": "e52",
+      "from": "api:/track/open",
+      "to": "cache:link-cache",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/open/route.ts",
+        "startLine": 80,
+        "endLine": 87
+      }
+    },
+    {
+      "id": "e53",
+      "from": "api:/track/open",
+      "to": "db:planetscale-mysql",
+      "kind": "queries",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/open/route.ts",
+        "startLine": 93,
+        "endLine": 109
+      }
+    },
+    {
+      "id": "e54",
+      "from": "auth:with-workspace",
+      "to": "api:/track/lead",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/lead/route.ts",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "e55",
+      "from": "api:/track/lead",
+      "to": "table:Customer",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/conversions/track-lead.ts",
+        "startLine": 166,
+        "endLine": 190
+      }
+    },
+    {
+      "id": "e56",
+      "from": "api:/track/lead",
+      "to": "external:tinybird",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/conversions/track-lead.ts",
+        "startLine": 216,
+        "endLine": 221
+      }
+    },
+    {
+      "id": "e57",
+      "from": "api:/track/lead",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/conversions/track-lead.ts",
+        "startLine": 254,
+        "endLine": 267
+      }
+    },
+    {
+      "id": "e58",
+      "from": "api:/track/lead",
+      "to": "table:Project",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/conversions/track-lead.ts",
+        "startLine": 269,
+        "endLine": 280
+      }
+    },
+    {
+      "id": "e59",
+      "from": "api:/track/lead",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/lib/integrations/google-ads/upload-conversion.ts",
+        "startLine": 71,
+        "endLine": 76
+      }
+    },
+    {
+      "id": "e60",
+      "from": "auth:with-workspace",
+      "to": "api:/track/sale",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/sale/route.ts",
+        "startLine": 10,
+        "endLine": 10
+      }
+    },
+    {
+      "id": "e61",
+      "from": "api:/track/sale",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/conversions/track-sale.ts",
+        "startLine": 496,
+        "endLine": 515
+      }
+    },
+    {
+      "id": "e62",
+      "from": "api:/track/sale",
+      "to": "external:tinybird",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/conversions/track-sale.ts",
+        "startLine": 517,
+        "endLine": 521
+      }
+    },
+    {
+      "id": "e63",
+      "from": "api:/track/sale",
+      "to": "table:Project",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/conversions/track-sale.ts",
+        "startLine": 549,
+        "endLine": 558
+      }
+    },
+    {
+      "id": "e64",
+      "from": "api:/track/sale",
+      "to": "table:Customer",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/conversions/track-sale.ts",
+        "startLine": 562,
+        "endLine": 575
+      }
+    },
+    {
+      "id": "e65",
+      "from": "api:/track/sale",
+      "to": "cache:upstash-redis",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/api/conversions/track-sale.ts",
+        "startLine": 58,
+        "endLine": 66
+      }
+    },
+    {
+      "id": "e66",
+      "from": "api:/track/sale",
+      "to": "cache:fx-rates",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/analytics/convert-currency.ts",
+        "startLine": 12,
+        "endLine": 12
+      }
+    },
+    {
+      "id": "e67",
+      "from": "api:/track/sale",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/lib/api/conversions/track-sale.ts",
+        "startLine": 535,
+        "endLine": 547
+      }
+    },
+    {
+      "id": "e68",
+      "from": "auth:with-publishable-key",
+      "to": "api:/track/lead/client",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/lead/client/route.ts",
+        "startLine": 14,
+        "endLine": 14
+      }
+    },
+    {
+      "id": "e69",
+      "from": "auth:with-publishable-key",
+      "to": "api:/track/sale/client",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/track/sale/client/route.ts",
+        "startLine": 14,
+        "endLine": 14
+      }
+    },
+    {
+      "id": "e70",
+      "from": "auth:with-workspace",
+      "to": "api:/analytics",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/analytics/route.ts",
+        "startLine": 16,
+        "endLine": 16
+      }
+    },
+    {
+      "id": "e71",
+      "from": "api:/analytics",
+      "to": "external:tinybird",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/analytics/get-analytics.ts",
+        "startLine": 173,
+        "endLine": 173
+      }
+    },
+    {
+      "id": "e72",
+      "from": "api:/analytics",
+      "to": "table:Link",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/analytics/get-analytics.ts",
+        "startLine": 184,
+        "endLine": 201
+      }
+    },
+    {
+      "id": "e73",
+      "from": "api:/analytics",
+      "to": "db:planetscale-mysql",
+      "kind": "queries",
+      "ref": {
+        "file": "apps/web/lib/analytics/get-analytics.ts",
+        "startLine": 73,
+        "endLine": 78
+      }
+    },
+    {
+      "id": "e74",
+      "from": "api:/analytics/dashboard",
+      "to": "table:Link",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/api/analytics/dashboard/route.ts",
+        "startLine": 107,
+        "endLine": 130
+      }
+    },
+    {
+      "id": "e75",
+      "from": "api:/analytics/dashboard",
+      "to": "table:Project",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/api/analytics/dashboard/route.ts",
+        "startLine": 59,
+        "endLine": 67
+      }
+    },
+    {
+      "id": "e76",
+      "from": "api:/analytics/dashboard",
+      "to": "cache:upstash-redis",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/api/analytics/dashboard/route.ts",
+        "startLine": 166,
+        "endLine": 175
+      }
+    },
+    {
+      "id": "e77",
+      "from": "api:/analytics/dashboard",
+      "to": "external:tinybird",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/api/analytics/dashboard/route.ts",
+        "startLine": 184,
+        "endLine": 190
+      }
+    },
+    {
+      "id": "e78",
+      "from": "auth:with-workspace",
+      "to": "api:/events",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/events/route.ts",
+        "startLine": 12,
+        "endLine": 12
+      }
+    },
+    {
+      "id": "e79",
+      "from": "api:/events",
+      "to": "external:tinybird",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/analytics/get-events.ts",
+        "startLine": 152,
+        "endLine": 152
+      }
+    },
+    {
+      "id": "e80",
+      "from": "api:/events",
+      "to": "table:Link",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/analytics/get-events.ts",
+        "startLine": 245,
+        "endLine": 261
+      }
+    },
+    {
+      "id": "e81",
+      "from": "api:/events",
+      "to": "table:Customer",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/analytics/get-events.ts",
+        "startLine": 263,
+        "endLine": 290
+      }
+    },
+    {
+      "id": "e82",
+      "from": "auth:with-workspace",
+      "to": "api:/customers",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/customers/route.ts",
+        "startLine": 22,
+        "endLine": 22
+      }
+    },
+    {
+      "id": "e83",
+      "from": "api:/customers",
+      "to": "table:Customer",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/customers/route.ts",
+        "startLine": 63,
+        "endLine": 76
+      }
+    },
+    {
+      "id": "e84",
+      "from": "auth:with-workspace",
+      "to": "api:/customers/[id]",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/customers/[id]/route.ts",
+        "startLine": 20,
+        "endLine": 20
+      }
+    },
+    {
+      "id": "e85",
+      "from": "api:/customers/[id]",
+      "to": "table:Customer",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/customers/[id]/route.ts",
+        "startLine": 86,
+        "endLine": 102
+      }
+    },
+    {
+      "id": "e86",
+      "from": "api:/customers/[id]",
+      "to": "table:Link",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/customers/[id]/route.ts",
+        "startLine": 34,
+        "endLine": 44
+      }
+    },
+    {
+      "id": "e87",
+      "from": "auth:with-workspace",
+      "to": "api:/domains",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/domains/route.ts",
+        "startLine": 23,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "e88",
+      "from": "api:/domains",
+      "to": "table:Domain",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/api/domains/route.ts",
+        "startLine": 211,
+        "endLine": 234
+      }
+    },
+    {
+      "id": "e89",
+      "from": "api:/domains",
+      "to": "external:vercel-api",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/api/domains/route.ts",
+        "startLine": 163,
+        "endLine": 172
+      }
+    },
+    {
+      "id": "e90",
+      "from": "api:/domains",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/api/domains/route.ts",
+        "startLine": 243,
+        "endLine": 251
+      }
+    },
+    {
+      "id": "e91",
+      "from": "auth:with-workspace",
+      "to": "api:/domains/[domain]",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/domains/[domain]/route.ts",
+        "startLine": 29,
+        "endLine": 29
+      }
+    },
+    {
+      "id": "e92",
+      "from": "api:/domains/[domain]",
+      "to": "table:Domain",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/api/domains/[domain]/route.ts",
+        "startLine": 149,
+        "endLine": 173
+      }
+    },
+    {
+      "id": "e93",
+      "from": "api:/domains/[domain]",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/app/api/domains/[domain]/route.ts",
+        "startLine": 220,
+        "endLine": 224
+      }
+    },
+    {
+      "id": "e94",
+      "from": "api:/domains/[domain]",
+      "to": "external:dynadot",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/api/domains/[domain]/route.ts",
+        "startLine": 195,
+        "endLine": 200
+      }
+    },
+    {
+      "id": "e95",
+      "from": "auth:with-workspace",
+      "to": "api:/folders",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/folders/route.ts",
+        "startLine": 18,
+        "endLine": 18
+      }
+    },
+    {
+      "id": "e96",
+      "from": "api:/folders",
+      "to": "table:Folder",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/api/folders/route.ts",
+        "startLine": 78,
+        "endLine": 92
+      }
+    },
+    {
+      "id": "e97",
+      "from": "api:/folders",
+      "to": "db:planetscale-mysql",
+      "kind": "queries",
+      "ref": {
+        "file": "apps/web/app/api/folders/route.ts",
+        "startLine": 60,
+        "endLine": 64
+      }
+    },
+    {
+      "id": "e98",
+      "from": "auth:with-workspace",
+      "to": "api:/tags",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/tags/route.ts",
+        "startLine": 15,
+        "endLine": 15
+      }
+    },
+    {
+      "id": "e99",
+      "from": "api:/tags",
+      "to": "table:Tag",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/api/tags/route.ts",
+        "startLine": 120,
+        "endLine": 127
+      }
+    },
+    {
+      "id": "e100",
+      "from": "auth:with-workspace",
+      "to": "api:/tokens",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/tokens/route.ts",
+        "startLine": 26,
+        "endLine": 26
+      }
+    },
+    {
+      "id": "e101",
+      "from": "api:/tokens",
+      "to": "table:RestrictedToken",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/api/tokens/route.ts",
+        "startLine": 135,
+        "endLine": 144
+      }
+    },
+    {
+      "id": "e102",
+      "from": "auth:with-workspace",
+      "to": "api:/webhooks",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/webhooks/route.ts",
+        "startLine": 18,
+        "endLine": 18
+      }
+    },
+    {
+      "id": "e103",
+      "from": "api:/webhooks",
+      "to": "table:Webhook",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/webhook/create-webhook.ts",
+        "startLine": 36,
+        "endLine": 48
+      }
+    },
+    {
+      "id": "e104",
+      "from": "auth:with-workspace",
+      "to": "api:/workspaces/[idOrSlug]",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/workspaces/[idOrSlug]/route.ts",
+        "startLine": 48,
+        "endLine": 48
+      }
+    },
+    {
+      "id": "e105",
+      "from": "api:/workspaces/[idOrSlug]",
+      "to": "table:Project",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/api/workspaces/[idOrSlug]/route.ts",
+        "startLine": 183,
+        "endLine": 217
+      }
+    },
+    {
+      "id": "e106",
+      "from": "api:/workspaces/[idOrSlug]",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/lib/api/workspaces/delete-workspace.ts",
+        "startLine": 54,
+        "endLine": 59
+      }
+    },
+    {
+      "id": "e107",
+      "from": "api:/oauth/token",
+      "to": "table:RestrictedToken",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/api/oauth/token/exchange-code-for-token.ts",
+        "startLine": 179,
+        "endLine": 199
+      }
+    },
+    {
+      "id": "e108",
+      "from": "auth:with-workspace",
+      "to": "api:/oauth/authorize",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/oauth/authorize/route.ts",
+        "startLine": 17,
+        "endLine": 17
+      }
+    },
+    {
+      "id": "e109",
+      "from": "api:/oauth/userinfo",
+      "to": "table:RestrictedToken",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/api/oauth/userinfo/route.ts",
+        "startLine": 20,
+        "endLine": 47
+      }
+    },
+    {
+      "id": "e110",
+      "from": "api:/qr",
+      "to": "db:planetscale-mysql",
+      "kind": "queries",
+      "ref": {
+        "file": "apps/web/app/api/qr/route.tsx",
+        "startLine": 95,
+        "endLine": 104
+      }
+    },
+    {
+      "id": "e111",
+      "from": "api:/qr",
+      "to": "cache:upstash-redis",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/api/qr/route.tsx",
+        "startLine": 24,
+        "endLine": 24
+      }
+    },
+    {
+      "id": "e112",
+      "from": "auth:with-workspace",
+      "to": "api:/ai/completion",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/ai/completion/route.ts",
+        "startLine": 20,
+        "endLine": 20
+      }
+    },
+    {
+      "id": "e113",
+      "from": "api:/ai/completion",
+      "to": "external:anthropic",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/api/ai/completion/route.ts",
+        "startLine": 30,
+        "endLine": 39
+      }
+    },
+    {
+      "id": "e114",
+      "from": "api:/ai/completion",
+      "to": "table:Project",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/api/ai/completion/route.ts",
+        "startLine": 42,
+        "endLine": 52
+      }
+    },
+    {
+      "id": "e115",
+      "from": "auth:with-session",
+      "to": "api:/ai/support-chat",
+      "kind": "guards",
+      "ref": {
+        "file": "apps/web/app/api/ai/support-chat/route.ts",
+        "startLine": 39,
+        "endLine": 39
+      }
+    },
+    {
+      "id": "e116",
+      "from": "api:/ai/support-chat",
+      "to": "external:anthropic",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/api/ai/support-chat/route.ts",
+        "startLine": 191,
+        "endLine": 194
+      }
+    },
+    {
+      "id": "e117",
+      "from": "api:/ai/support-chat",
+      "to": "external:upstash-vector",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/ai/find-relevant-docs.ts",
+        "startLine": 11,
+        "endLine": 15
+      }
+    },
+    {
+      "id": "e118",
+      "from": "api:/ai/support-chat",
+      "to": "external:slack",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/api/ai/support-chat/route.ts",
+        "startLine": 255,
+        "endLine": 260
+      }
+    },
+    {
+      "id": "e119",
+      "from": "api:/ai/support-chat",
+      "to": "external:plain",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/ai/create-support-ticket.ts",
+        "startLine": 100,
+        "endLine": 109
+      }
+    },
+    {
+      "id": "e120",
+      "from": "api:/ai/support-chat",
+      "to": "cache:upstash-redis",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/api/ai/support-chat/route.ts",
+        "startLine": 137,
+        "endLine": 139
+      }
+    },
+    {
+      "id": "e121",
+      "from": "api:/ai/sync-embeddings",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/app/api/ai/sync-embeddings/route.ts",
+        "startLine": 51,
+        "endLine": 57
+      }
+    },
+    {
+      "id": "e122",
+      "from": "api:/ai/sync-embeddings",
+      "to": "external:upstash-vector",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/ai/upsert-docs-embedding.ts",
+        "startLine": 222,
+        "endLine": 239
+      }
+    },
+    {
+      "id": "e123",
+      "from": "api:/jobs/process/[jobName]",
+      "to": "queue:qstash",
+      "kind": "consumes",
+      "ref": {
+        "file": "apps/web/app/api/jobs/process/[jobName]/route.ts",
+        "startLine": 20,
+        "endLine": 24
+      }
+    },
+    {
+      "id": "e124",
+      "from": "api:/jobs/process/[jobName]",
+      "to": "worker:domain-deleted",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/api/jobs/process/[jobName]/route.ts",
+        "startLine": 63,
+        "endLine": 75
+      }
+    },
+    {
+      "id": "e125",
+      "from": "api:/jobs/process/[jobName]",
+      "to": "worker:folder-deleted",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/api/jobs/process/[jobName]/route.ts",
+        "startLine": 63,
+        "endLine": 75
+      }
+    },
+    {
+      "id": "e126",
+      "from": "api:/jobs/process/[jobName]",
+      "to": "worker:process-shopify-order",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/api/jobs/process/[jobName]/route.ts",
+        "startLine": 63,
+        "endLine": 75
+      }
+    },
+    {
+      "id": "e127",
+      "from": "worker:domain-deleted",
+      "to": "table:Domain",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/jobs/handlers/domain-deleted-job.ts",
+        "startLine": 80,
+        "endLine": 84
+      }
+    },
+    {
+      "id": "e128",
+      "from": "worker:folder-deleted",
+      "to": "table:Folder",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/jobs/handlers/folder-deleted-job.ts",
+        "startLine": 94,
+        "endLine": 98
+      }
+    },
+    {
+      "id": "e129",
+      "from": "worker:process-shopify-order",
+      "to": "table:Customer",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/jobs/handlers/process-shopify-order-job.ts",
+        "startLine": 42,
+        "endLine": 46
+      }
+    },
+    {
+      "id": "e130",
+      "from": "webhook:stripe-integration",
+      "to": "table:Customer",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/integration/webhook/checkout-session-completed.ts",
+        "startLine": 417,
+        "endLine": 435
+      }
+    },
+    {
+      "id": "e131",
+      "from": "webhook:stripe-integration",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/integration/webhook/checkout-session-completed.ts",
+        "startLine": 383,
+        "endLine": 402
+      }
+    },
+    {
+      "id": "e132",
+      "from": "webhook:stripe-integration",
+      "to": "table:Project",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/integration/webhook/checkout-session-completed.ts",
+        "startLine": 405,
+        "endLine": 414
+      }
+    },
+    {
+      "id": "e133",
+      "from": "webhook:stripe-integration",
+      "to": "external:tinybird",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/integration/webhook/checkout-session-completed.ts",
+        "startLine": 379,
+        "endLine": 379
+      }
+    },
+    {
+      "id": "e134",
+      "from": "webhook:stripe-integration",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/integration/webhook/checkout-session-completed.ts",
+        "startLine": 452,
+        "endLine": 464
+      }
+    },
+    {
+      "id": "e135",
+      "from": "webhook:stripe-integration",
+      "to": "cache:fx-rates",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/integration/webhook/checkout-session-completed.ts",
+        "startLine": 340,
+        "endLine": 344
+      }
+    },
+    {
+      "id": "e136",
+      "from": "webhook:stripe-integration",
+      "to": "cache:upstash-redis",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/integration/webhook/checkout-session-completed.ts",
+        "startLine": 294,
+        "endLine": 311
+      }
+    },
+    {
+      "id": "e137",
+      "from": "webhook:stripe-integration",
+      "to": "table:InstalledIntegration",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/integration/webhook/customer-subscription-created.ts",
+        "startLine": 54,
+        "endLine": 62
+      }
+    },
+    {
+      "id": "e138",
+      "from": "webhook:stripe-integration",
+      "to": "external:stripe",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/integration/webhook/utils/get-connected-customer.ts",
+        "startLine": 18,
+        "endLine": 22
+      }
+    },
+    {
+      "id": "e139",
+      "from": "webhook:stripe-platform",
+      "to": "table:Project",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/webhook/customer-subscription-deleted.ts",
+        "startLine": 95,
+        "endLine": 116
+      }
+    },
+    {
+      "id": "e140",
+      "from": "webhook:stripe-platform",
+      "to": "table:Invoice",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/webhook/charge-succeeded.ts",
+        "startLine": 54,
+        "endLine": 64
+      }
+    },
+    {
+      "id": "e141",
+      "from": "webhook:stripe-platform",
+      "to": "queue:qstash-workflows",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/webhook/charge-succeeded.ts",
+        "startLine": 103,
+        "endLine": 112
+      }
+    },
+    {
+      "id": "e142",
+      "from": "webhook:stripe-platform",
+      "to": "external:stripe",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/webhook/customer-subscription-deleted.ts",
+        "startLine": 65,
+        "endLine": 75
+      }
+    },
+    {
+      "id": "e143",
+      "from": "webhook:stripe-platform",
+      "to": "table:Webhook",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/webhook/customer-subscription-deleted.ts",
+        "startLine": 170,
+        "endLine": 177
+      }
+    },
+    {
+      "id": "e144",
+      "from": "webhook:stripe-platform",
+      "to": "table:Project",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/webhook/checkout-session-completed.ts",
+        "startLine": 77,
+        "endLine": 122
+      }
+    },
+    {
+      "id": "e145",
+      "from": "webhook:stripe-platform",
+      "to": "cache:token-cache",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/webhook/checkout-session-completed.ts",
+        "startLine": 152,
+        "endLine": 156
+      }
+    },
+    {
+      "id": "e146",
+      "from": "webhook:stripe-platform",
+      "to": "cache:upstash-redis",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/stripe/webhook/checkout-session-completed.ts",
+        "startLine": 195,
+        "endLine": 197
+      }
+    },
+    {
+      "id": "e147",
+      "from": "webhook:shopify",
+      "to": "table:Project",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/shopify/integration/webhook/route.ts",
+        "startLine": 64,
+        "endLine": 72
+      }
+    },
+    {
+      "id": "e148",
+      "from": "webhook:shopify",
+      "to": "table:Customer",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/shopify/integration/webhook/orders-paid.ts",
+        "startLine": 25,
+        "endLine": 35
+      }
+    },
+    {
+      "id": "e149",
+      "from": "webhook:shopify",
+      "to": "worker:process-shopify-order",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/integrations/shopify/checkout-cache.ts",
+        "startLine": 104,
+        "endLine": 113
+      }
+    },
+    {
+      "id": "e150",
+      "from": "webhook:shopify",
+      "to": "cache:upstash-redis",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/shopify/integration/webhook/orders-paid.ts",
+        "startLine": 71,
+        "endLine": 78
+      }
+    },
+    {
+      "id": "e151",
+      "from": "webhook:shopify",
+      "to": "external:tinybird",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/shopify/integration/webhook/orders-paid.ts",
+        "startLine": 60,
+        "endLine": 60
+      }
+    },
+    {
+      "id": "e152",
+      "from": "webhook:shopify",
+      "to": "external:plain",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/shopify/integration/webhook/customers-data-request.ts",
+        "startLine": 75,
+        "endLine": 90
+      }
+    },
+    {
+      "id": "e153",
+      "from": "webhook:shopify-pixel",
+      "to": "cache:upstash-redis",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/shopify/pixel/route.ts",
+        "startLine": 65,
+        "endLine": 68
+      }
+    },
+    {
+      "id": "e154",
+      "from": "webhook:shopify-pixel",
+      "to": "external:tinybird",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/shopify/pixel/route.ts",
+        "startLine": 57,
+        "endLine": 57
+      }
+    },
+    {
+      "id": "e155",
+      "from": "webhook:shopify-pixel",
+      "to": "worker:process-shopify-order",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/shopify/pixel/route.ts",
+        "startLine": 70,
+        "endLine": 73
+      }
+    },
+    {
+      "id": "e156",
+      "from": "webhook:hubspot",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/hubspot/webhook/route.ts",
+        "startLine": 54,
+        "endLine": 62
+      }
+    },
+    {
+      "id": "e157",
+      "from": "webhook:hubspot",
+      "to": "table:InstalledIntegration",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/hubspot/webhook/process/route.ts",
+        "startLine": 40,
+        "endLine": 59
+      }
+    },
+    {
+      "id": "e158",
+      "from": "webhook:hubspot",
+      "to": "external:hubspot",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/integrations/hubspot/track-lead.ts",
+        "startLine": 20,
+        "endLine": 22
+      }
+    },
+    {
+      "id": "e159",
+      "from": "webhook:appsflyer",
+      "to": "table:InstalledIntegration",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/appsflyer/webhook/route.ts",
+        "startLine": 63,
+        "endLine": 80
+      }
+    },
+    {
+      "id": "e160",
+      "from": "webhook:appsflyer",
+      "to": "table:Customer",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/conversions/track-lead.ts",
+        "startLine": 166,
+        "endLine": 190
+      }
+    },
+    {
+      "id": "e161",
+      "from": "webhook:singular",
+      "to": "table:Project",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/singular/webhook/route.ts",
+        "startLine": 75,
+        "endLine": 91
+      }
+    },
+    {
+      "id": "e162",
+      "from": "webhook:cloudflare-r2",
+      "to": "external:r2-storage",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/storage/process-r2-object-created.ts",
+        "startLine": 65,
+        "endLine": 78
+      }
+    },
+    {
+      "id": "e163",
+      "from": "webhook:cloudflare-r2",
+      "to": "external:r2-storage",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/storage/process-r2-object-created.ts",
+        "startLine": 110,
+        "endLine": 113
+      }
+    },
+    {
+      "id": "e164",
+      "from": "worker:r2-notification-forwarder",
+      "to": "webhook:cloudflare-r2",
+      "kind": "webhook_out",
+      "ref": {
+        "file": "packages/workers/r2-object-created/worker.js",
+        "startLine": 32,
+        "endLine": 39
+      }
+    },
+    {
+      "id": "e165",
+      "from": "worker:update-click-stats",
+      "to": "stream:link-click-events",
+      "kind": "consumes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/update-click-stats/route.ts",
+        "startLine": 276,
+        "endLine": 277
+      }
+    },
+    {
+      "id": "e166",
+      "from": "worker:update-click-stats",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/update-click-stats/route.ts",
+        "startLine": 175,
+        "endLine": 178
+      }
+    },
+    {
+      "id": "e167",
+      "from": "worker:update-click-stats",
+      "to": "db:planetscale-mysql",
+      "kind": "queries",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/update-click-stats/route.ts",
+        "startLine": 175,
+        "endLine": 178
+      }
+    },
+    {
+      "id": "e168",
+      "from": "worker:update-click-stats",
+      "to": "table:Project",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/update-click-stats/route.ts",
+        "startLine": 196,
+        "endLine": 199
+      }
+    },
+    {
+      "id": "e169",
+      "from": "worker:update-click-stats",
+      "to": "cache:upstash-redis",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/update-click-stats/route.ts",
+        "startLine": 265,
+        "endLine": 268
+      }
+    },
+    {
+      "id": "e170",
+      "from": "worker:send-link-clicked-webhooks",
+      "to": "stream:workspace-click-events",
+      "kind": "consumes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/send-link-clicked-webhooks/route.ts",
+        "startLine": 73,
+        "endLine": 74
+      }
+    },
+    {
+      "id": "e171",
+      "from": "worker:send-link-clicked-webhooks",
+      "to": "table:Webhook",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/send-link-clicked-webhooks/route.ts",
+        "startLine": 91,
+        "endLine": 118
+      }
+    },
+    {
+      "id": "e172",
+      "from": "worker:send-link-clicked-webhooks",
+      "to": "table:Link",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/send-link-clicked-webhooks/route.ts",
+        "startLine": 120,
+        "endLine": 139
+      }
+    },
+    {
+      "id": "e173",
+      "from": "worker:send-link-clicked-webhooks",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/send-link-clicked-webhooks/route.ts",
+        "startLine": 264,
+        "endLine": 271
+      }
+    },
+    {
+      "id": "e174",
+      "from": "worker:send-link-clicked-webhooks",
+      "to": "cache:upstash-redis",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/send-link-clicked-webhooks/route.ts",
+        "startLine": 33,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "e175",
+      "from": "worker:update-workspace-links-usage",
+      "to": "stream:workspace-links-usage",
+      "kind": "consumes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/update-workspace-links-usage/route.ts",
+        "startLine": 79,
+        "endLine": 81
+      }
+    },
+    {
+      "id": "e176",
+      "from": "worker:update-workspace-links-usage",
+      "to": "table:Project",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/update-workspace-links-usage/route.ts",
+        "startLine": 119,
+        "endLine": 139
+      }
+    },
+    {
+      "id": "e177",
+      "from": "worker:update-workspace-links-usage",
+      "to": "external:slack",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/cron/send-limit-alert.ts",
+        "startLine": 170,
+        "endLine": 177
+      }
+    },
+    {
+      "id": "e178",
+      "from": "worker:update-workspace-links-usage",
+      "to": "table:SentEmail",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/cron/send-limit-alert.ts",
+        "startLine": 232,
+        "endLine": 237
+      }
+    },
+    {
+      "id": "e179",
+      "from": "worker:domain-verify",
+      "to": "table:Domain",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/verify/route.ts",
+        "startLine": 55,
+        "endLine": 63
+      }
+    },
+    {
+      "id": "e180",
+      "from": "worker:domain-verify",
+      "to": "external:vercel-api",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/verify/route.ts",
+        "startLine": 96,
+        "endLine": 99
+      }
+    },
+    {
+      "id": "e181",
+      "from": "worker:domain-verify",
+      "to": "external:resend",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/verify/utils.ts",
+        "startLine": 124,
+        "endLine": 135
+      }
+    },
+    {
+      "id": "e182",
+      "from": "worker:domain-renewal-payments",
+      "to": "table:RegisteredDomain",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/renewal-payments/route.ts",
+        "startLine": 31,
+        "endLine": 48
+      }
+    },
+    {
+      "id": "e183",
+      "from": "worker:domain-renewal-payments",
+      "to": "table:Invoice",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/renewal-payments/route.ts",
+        "startLine": 91,
+        "endLine": 117
+      }
+    },
+    {
+      "id": "e184",
+      "from": "worker:domain-renewal-payments",
+      "to": "external:stripe",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/stripe/create-payment-intent.ts",
+        "startLine": 43,
+        "endLine": 59
+      }
+    },
+    {
+      "id": "e185",
+      "from": "worker:domain-renewal-reminders",
+      "to": "table:RegisteredDomain",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/renewal-reminders/route.ts",
+        "startLine": 45,
+        "endLine": 69
+      }
+    },
+    {
+      "id": "e186",
+      "from": "worker:domain-renewal-reminders",
+      "to": "external:resend",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/renewal-reminders/route.ts",
+        "startLine": 107,
+        "endLine": 120
+      }
+    },
+    {
+      "id": "e187",
+      "from": "worker:domain-transfer",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/transfer/route.ts",
+        "startLine": 54,
+        "endLine": 76
+      }
+    },
+    {
+      "id": "e188",
+      "from": "worker:domain-transfer",
+      "to": "cache:link-cache",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/transfer/route.ts",
+        "startLine": 82,
+        "endLine": 85
+      }
+    },
+    {
+      "id": "e189",
+      "from": "worker:domain-transfer",
+      "to": "external:tinybird",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/transfer/route.ts",
+        "startLine": 93,
+        "endLine": 102
+      }
+    },
+    {
+      "id": "e190",
+      "from": "worker:domain-transfer",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/transfer/route.ts",
+        "startLine": 108,
+        "endLine": 115
+      }
+    },
+    {
+      "id": "e191",
+      "from": "worker:domain-transfer",
+      "to": "external:resend",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/transfer/utils.ts",
+        "startLine": 49,
+        "endLine": 58
+      }
+    },
+    {
+      "id": "e192",
+      "from": "worker:domain-transfer",
+      "to": "queue:qstash",
+      "kind": "consumes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/domains/transfer/route.ts",
+        "startLine": 22,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "e193",
+      "from": "worker:queue-retry",
+      "to": "table:Job",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/jobs/outbox.ts",
+        "startLine": 207,
+        "endLine": 220
+      }
+    },
+    {
+      "id": "e194",
+      "from": "worker:queue-retry",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/lib/jobs/send-jobs.ts",
+        "startLine": 158,
+        "endLine": 160
+      }
+    },
+    {
+      "id": "e195",
+      "from": "worker:queue-retry",
+      "to": "table:Job",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/jobs/outbox.ts",
+        "startLine": 139,
+        "endLine": 146
+      }
+    },
+    {
+      "id": "e196",
+      "from": "worker:queue-retry",
+      "to": "cache:upstash-redis",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/queue/retry/route.ts",
+        "startLine": 17,
+        "endLine": 20
+      }
+    },
+    {
+      "id": "e197",
+      "from": "worker:sitemaps-queue",
+      "to": "db:planetscale-mysql",
+      "kind": "queries",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/sitemaps/queue/route.ts",
+        "startLine": 22,
+        "endLine": 35
+      }
+    },
+    {
+      "id": "e198",
+      "from": "worker:sitemaps-queue",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/sitemaps/queue/route.ts",
+        "startLine": 47,
+        "endLine": 58
+      }
+    },
+    {
+      "id": "e199",
+      "from": "worker:sitemaps-import",
+      "to": "table:Project",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/sitemaps/import/route.ts",
+        "startLine": 23,
+        "endLine": 32
+      }
+    },
+    {
+      "id": "e200",
+      "from": "worker:sitemaps-import",
+      "to": "table:Domain",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/sitemaps/site-visit-tracking.ts",
+        "startLine": 190,
+        "endLine": 198
+      }
+    },
+    {
+      "id": "e201",
+      "from": "worker:sitemaps-import",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/sitemaps/import-tracked-sitemaps.ts",
+        "startLine": 225,
+        "endLine": 228
+      }
+    },
+    {
+      "id": "e202",
+      "from": "worker:sitemaps-import",
+      "to": "table:Project",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/sitemaps/import/route.ts",
+        "startLine": 94,
+        "endLine": 104
+      }
+    },
+    {
+      "id": "e203",
+      "from": "worker:sitemaps-import",
+      "to": "table:Folder",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/sitemaps/site-visit-tracking.ts",
+        "startLine": 240,
+        "endLine": 260
+      }
+    },
+    {
+      "id": "e204",
+      "from": "worker:export-links",
+      "to": "table:Link",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/api/links/get-links-for-workspace.ts",
+        "startLine": 87,
+        "endLine": 185
+      }
+    },
+    {
+      "id": "e205",
+      "from": "worker:export-links",
+      "to": "external:r2-storage",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/create-downloadable-export.ts",
+        "startLine": 22,
+        "endLine": 42
+      }
+    },
+    {
+      "id": "e206",
+      "from": "worker:export-links",
+      "to": "external:resend",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/export/links/route.ts",
+        "startLine": 132,
+        "endLine": 143
+      }
+    },
+    {
+      "id": "e207",
+      "from": "worker:export-links",
+      "to": "queue:qstash",
+      "kind": "consumes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/export/links/route.ts",
+        "startLine": 30,
+        "endLine": 34
+      }
+    },
+    {
+      "id": "e208",
+      "from": "worker:import-csv",
+      "to": "cache:upstash-redis",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/import/csv/route.ts",
+        "startLine": 73,
+        "endLine": 76
+      }
+    },
+    {
+      "id": "e209",
+      "from": "worker:import-csv",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/import/csv/route.ts",
+        "startLine": 433,
+        "endLine": 439
+      }
+    },
+    {
+      "id": "e210",
+      "from": "worker:import-csv",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/import/csv/route.ts",
+        "startLine": 91,
+        "endLine": 95
+      }
+    },
+    {
+      "id": "e211",
+      "from": "worker:import-csv",
+      "to": "external:resend",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/import/csv/utils.ts",
+        "startLine": 66,
+        "endLine": 78
+      }
+    },
+    {
+      "id": "e212",
+      "from": "worker:import-csv",
+      "to": "external:vercel-api",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/import/csv/route.ts",
+        "startLine": 347,
+        "endLine": 347
+      }
+    },
+    {
+      "id": "e213",
+      "from": "worker:import-csv",
+      "to": "queue:qstash",
+      "kind": "consumes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/import/csv/route.ts",
+        "startLine": 61,
+        "endLine": 66
+      }
+    },
+    {
+      "id": "e214",
+      "from": "worker:import-bitly",
+      "to": "cache:upstash-redis",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/import/bitly/route.ts",
+        "startLine": 23,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "e215",
+      "from": "worker:import-bitly",
+      "to": "table:Tag",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/import/bitly/route.ts",
+        "startLine": 54,
+        "endLine": 63
+      }
+    },
+    {
+      "id": "e216",
+      "from": "worker:import-bitly",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/links/bulk-create-links.ts",
+        "startLine": 47,
+        "endLine": 77
+      }
+    },
+    {
+      "id": "e217",
+      "from": "worker:import-bitly",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/import/bitly/utils.ts",
+        "startLine": 256,
+        "endLine": 265
+      }
+    },
+    {
+      "id": "e218",
+      "from": "worker:import-bitly",
+      "to": "external:resend",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/import/bitly/utils.ts",
+        "startLine": 240,
+        "endLine": 252
+      }
+    },
+    {
+      "id": "e219",
+      "from": "worker:import-bitly",
+      "to": "queue:qstash",
+      "kind": "consumes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/import/bitly/route.ts",
+        "startLine": 16,
+        "endLine": 17
+      }
+    },
+    {
+      "id": "e220",
+      "from": "worker:invoice-retry",
+      "to": "table:Invoice",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/invoices/retry-failed/route.ts",
+        "startLine": 17,
+        "endLine": 34
+      }
+    },
+    {
+      "id": "e221",
+      "from": "worker:invoice-retry",
+      "to": "external:stripe",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/stripe/create-payment-intent.ts",
+        "startLine": 43,
+        "endLine": 59
+      }
+    },
+    {
+      "id": "e222",
+      "from": "worker:link-delete",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/links/delete/route.ts",
+        "startLine": 33,
+        "endLine": 33
+      }
+    },
+    {
+      "id": "e223",
+      "from": "worker:ab-test-complete",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/links/complete-ab-tests.ts",
+        "startLine": 60,
+        "endLine": 71
+      }
+    },
+    {
+      "id": "e224",
+      "from": "worker:ab-test-complete",
+      "to": "cache:link-cache",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/links/complete-ab-tests.ts",
+        "startLine": 76,
+        "endLine": 76
+      }
+    },
+    {
+      "id": "e225",
+      "from": "worker:ab-test-complete",
+      "to": "external:tinybird",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/api/links/complete-ab-tests.ts",
+        "startLine": 78,
+        "endLine": 78
+      }
+    },
+    {
+      "id": "e226",
+      "from": "worker:trial-emails",
+      "to": "table:Project",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/lib/email/run-trial-email-cron.ts",
+        "startLine": 61,
+        "endLine": 107
+      }
+    },
+    {
+      "id": "e227",
+      "from": "worker:trial-emails",
+      "to": "external:resend",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/email/run-trial-email-cron.ts",
+        "startLine": 168,
+        "endLine": 168
+      }
+    },
+    {
+      "id": "e228",
+      "from": "worker:trial-emails",
+      "to": "table:SentEmail",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/lib/email/run-trial-email-cron.ts",
+        "startLine": 189,
+        "endLine": 194
+      }
+    },
+    {
+      "id": "e229",
+      "from": "worker:trial-emails",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/trial-emails/route.ts",
+        "startLine": 42,
+        "endLine": 48
+      }
+    },
+    {
+      "id": "e230",
+      "from": "worker:fx-rates",
+      "to": "external:currencyapi",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/fx-rates/route.ts",
+        "startLine": 12,
+        "endLine": 12
+      }
+    },
+    {
+      "id": "e231",
+      "from": "worker:fx-rates",
+      "to": "cache:fx-rates",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/fx-rates/route.ts",
+        "startLine": 21,
+        "endLine": 21
+      }
+    },
+    {
+      "id": "e232",
+      "from": "worker:sync-redis-resources",
+      "to": "table:Webhook",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/sync-redis-resources/sync-click-webhook-workspace-set.ts",
+        "startLine": 10,
+        "endLine": 26
+      }
+    },
+    {
+      "id": "e233",
+      "from": "worker:sync-redis-resources",
+      "to": "cache:upstash-redis",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/sync-redis-resources/sync-click-webhook-workspace-set.ts",
+        "startLine": 35,
+        "endLine": 37
+      }
+    },
+    {
+      "id": "e234",
+      "from": "worker:workspace-delete",
+      "to": "table:Link",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/workspaces/delete/delete-workspace-links.ts",
+        "startLine": 13,
+        "endLine": 24
+      }
+    },
+    {
+      "id": "e235",
+      "from": "worker:workspace-delete",
+      "to": "queue:qstash",
+      "kind": "publishes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/workspaces/delete/utils.ts",
+        "startLine": 41,
+        "endLine": 47
+      }
+    },
+    {
+      "id": "e236",
+      "from": "worker:workspace-delete",
+      "to": "external:stripe",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/workspaces/delete/delete-workspace.ts",
+        "startLine": 40,
+        "endLine": 42
+      }
+    },
+    {
+      "id": "e237",
+      "from": "worker:workspace-delete",
+      "to": "table:Project",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/workspaces/delete/delete-workspace.ts",
+        "startLine": 61,
+        "endLine": 65
+      }
+    },
+    {
+      "id": "e238",
+      "from": "worker:renew-domains",
+      "to": "table:Invoice",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/workflows/renew-domains/route.ts",
+        "startLine": 133,
+        "endLine": 143
+      }
+    },
+    {
+      "id": "e239",
+      "from": "worker:renew-domains",
+      "to": "table:RegisteredDomain",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/workflows/renew-domains/route.ts",
+        "startLine": 214,
+        "endLine": 222
+      }
+    },
+    {
+      "id": "e240",
+      "from": "worker:renew-domains",
+      "to": "external:dynadot",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/dynadot/set-renew-option.ts",
+        "startLine": 15,
+        "endLine": 19
+      }
+    },
+    {
+      "id": "e241",
+      "from": "worker:renew-domains",
+      "to": "external:resend",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/workflows/renew-domains/route.ts",
+        "startLine": 307,
+        "endLine": 324
+      }
+    },
+    {
+      "id": "e242",
+      "from": "worker:google-ads-upload",
+      "to": "external:google-ads",
+      "kind": "calls",
+      "ref": {
+        "file": "apps/web/lib/integrations/google-ads/upload-conversion.ts",
+        "startLine": 190,
+        "endLine": 209
+      }
+    },
+    {
+      "id": "e243",
+      "from": "api:/webhooks/callback",
+      "to": "queue:qstash",
+      "kind": "consumes",
+      "ref": {
+        "file": "apps/web/app/api/webhooks/callback/route.ts",
+        "startLine": 22,
+        "endLine": 23
+      }
+    },
+    {
+      "id": "e244",
+      "from": "api:/webhooks/callback",
+      "to": "table:Webhook",
+      "kind": "reads",
+      "ref": {
+        "file": "apps/web/app/api/webhooks/callback/route.ts",
+        "startLine": 32,
+        "endLine": 36
+      }
+    },
+    {
+      "id": "e245",
+      "from": "api:/webhooks/callback",
+      "to": "external:tinybird",
+      "kind": "writes",
+      "ref": {
+        "file": "apps/web/app/api/webhooks/callback/route.ts",
+        "startLine": 62,
+        "endLine": 73
+      }
+    }
+  ]
+}

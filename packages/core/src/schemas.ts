@@ -90,6 +90,7 @@ export const SimulationResultSchema = z.object({
       filename: z.string().min(1),
       framework: z.enum(["vitest", "jest"]),
       code: z.string().min(1),
+      expectedFailure: z.string().min(1).optional(),
       targetRef: RefSchema,
     })
     .optional(),

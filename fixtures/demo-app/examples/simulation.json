@@ -21,6 +21,7 @@
   "regressionTest": {
     "filename": "duplicate-webhook.chaosmap.test.ts",
     "framework": "vitest",
+    "expectedFailure": "usage limit exceeded",
     "code": "import { beforeEach, describe, expect, it } from \"vitest\";\nimport { clearQueue } from \"./src/queue\";\nimport { resetUsage, getWorkspace } from \"./src/store\";\nimport { handleStripeEvent } from \"./src/webhook\";\nimport { processUsageEvents } from \"./src/worker\";\n\ndescribe(\"duplicate stripe webhook\", () => {\n  beforeEach(() => {\n    clearQueue();\n    resetUsage();\n  });\n\n  it(\"counts a duplicated event only once\", () => {\n    const event = { id: \"evt_1\", type: \"invoice.paid\", workspaceId: \"ws_1\", cost: 6 };\n    handleStripeEvent(event);\n    handleStripeEvent(event);\n    processUsageEvents();\n    expect(getWorkspace(\"ws_1\").usage).toBe(6);\n  });\n});\n",
     "targetRef": {
       "file": "src/webhook.ts",

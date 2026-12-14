@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "repo": "dub",
+  "commitSha": "d491d094ff6d0285916338ce9df27a21690df4e8",
+  "provenance": {
+    "method": "curated from source inspection of the pinned commit",
+    "reviewed": false,
+    "note": "Requires owner review before being presented as human-reviewed ground truth. Model output was not used to choose these files."
+  },
+  "scenarios": [
+    {
+      "id": "duplicate-webhook",
+      "trigger": "duplicate-webhook",
+      "query": "duplicate stripe webhook delivery qstash deduplicationId callback idempotency failure counter",
+      "expected": [
+        {
+          "file": "apps/web/lib/webhook/qstash.ts",
+          "startLine": 92,
+          "endLine": 94,
+          "symbol": "Add deduplicationId",
+          "reason": "The QStash publish path leaves deduplicationId as a TODO, so retried deliveries are not collapsed."
+        },
+        {
+          "file": "apps/web/app/api/webhooks/callback/route.ts",
+          "startLine": 62,
+          "endLine": 82,
+          "symbol": "recordWebhookEvent",
+          "reason": "The callback records each delivery and runs failure handling without keying on the event id."
+        },
+        {
+          "file": "apps/web/lib/webhook/failure.ts",
+          "startLine": 12,
+          "endLine": 63,
+          "symbol": "consecutiveFailures",
+          "reason": "Failure counts are keyed by webhook id, so duplicate deliveries inflate the disable threshold."
+        }
+      ]
+    },
+    {
+      "id": "redis-down",
+      "trigger": "redis-down",
+      "query": "upstash redis unavailable timeout metatags zincrby redisGlobal cache link clicks",
+      "expected": [
+        {
+          "file": "apps/web/lib/upstash/redis.ts",
+          "startLine": 4,
+          "endLine": 7,
+          "symbol": "new Redis",
+          "reason": "The primary Redis client is created without a request timeout."
+        },
+        {
+          "file": "apps/web/lib/upstash/redis.ts",
+          "startLine": 25,
+          "endLine": 31,
+          "symbol": "redisGlobalWithTimeout",
+          "reason": "The global client has an explicit 1500ms timeout, which is the existing graceful-degrade guard."
+        },
+        {
+          "file": "apps/web/lib/upstash/record-metatags.ts",
+          "startLine": 8,
+          "endLine": 21,
+          "symbol": "zincrby",
+          "reason": "The metatags consumer calls Redis without try/catch."
+        },
+        {
+          "file": "apps/web/app/api/links/metatags/utils.ts",
+          "startLine": 221,
+          "endLine": 221,
+          "symbol": "recordMetatags",
+          "reason": "The caller is fire-and-forget through waitUntil, so failures surface asynchronously."
+        }
+      ]
+    },
+    {
+      "id": "db-timeout",
+      "trigger": "db-timeout",
+      "query": "prisma transaction timeout database slow bulk delete links cron retention",
+      "expected": [
+        {
+          "file": "apps/web/lib/prisma/index.ts",
+          "startLine": 1,
+          "endLine": 14,
+          "symbol": "PrismaClient",
+          "reason": "The shared Prisma client is the entry point for database calls."
+        },
+        {
+          "file": "apps/web/lib/api/links/bulk-delete-links.ts",
+          "startLine": 74,
+          "endLine": 100,
+          "symbol": "$transaction",
+          "reason": "The batched delete runs in a transaction without explicit timeout or maxWait."
+        },
+        {
+          "file": "apps/web/app/(ee)/api/cron/cleanup/link-retention/route.ts",
+          "startLine": 104,
+          "endLine": 104,
+          "symbol": "bulkDeleteLinks",
+          "reason": "The cron loop calls the transaction per batch, so a slow database stalls the worker."
+        }
+      ]
+    }
+  ]
+}

@@ -11,8 +11,16 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { FAULTS } from "./faults";
 import { layoutGraph } from "./layout";
-import { FAULTS, MOCK_CASCADE, MOCK_GRAPH, MOCK_SNIPPETS } from "./mock";
+import {
+  REPLAY_BENCH,
+  REPLAY_EVIDENCE,
+  REPLAY_GRAPH,
+  REPLAY_HOPS,
+  REPLAY_MANIFEST,
+  REPLAY_TEST_CODE,
+} from "./replay";
 import type { BenchResult, GraphNode, GraphView, Hop, Severity } from "./types";
 
 interface CircuitNodeData extends Record<string, unknown> {
@@ -23,6 +31,7 @@ interface CircuitNodeData extends Record<string, unknown> {
 }
 
 type CircuitNode = Node<CircuitNodeData, "circuit">;
+type Origin = "replay" | "live";
 
 const SEVERITIES: Severity[] = ["HARD_CRASH", "SILENT_CORRUPTION", "GRACEFUL_DEGRADE"];
 const LIVE_REPOS = ["dub", "dub-smoke"];
@@ -78,8 +87,8 @@ async function fetchJson(path: string): Promise<unknown> {
 
 function parseBench(value: unknown): BenchResult | null {
   if (typeof value !== "object" || value === null) return null;
-  const candidate = value as { rows?: unknown; summary?: unknown };
-  if (!Array.isArray(candidate.rows) || typeof candidate.summary !== "object") return null;
+  const candidate = value as { scenarios?: unknown; summary?: unknown };
+  if (!Array.isArray(candidate.scenarios) || typeof candidate.summary !== "object") return null;
   return value as BenchResult;
 }
 
@@ -114,6 +123,10 @@ function isSourceExcerpt(value: unknown): value is { excerpt: string } {
   );
 }
 
+function formatPercent(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
 function CircuitNodeView({ data }: NodeProps<CircuitNode>) {
   const { node, severity, hop, dimmed } = data;
   return (
@@ -139,13 +152,14 @@ export default function App() {
   const [activeHop, setActiveHop] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [fault, setFault] = useState<string>(FAULTS[0]);
-  const [graph, setGraph] = useState<GraphView>(MOCK_GRAPH);
-  const [hops, setHops] = useState<Hop[]>(MOCK_CASCADE);
-  const [testCode, setTestCode] = useState<string | null>(null);
-  const [bench, setBench] = useState<BenchResult | null>(null);
+  const [fault, setFault] = useState<string>(FAULTS[0]?.id ?? "duplicate-webhook");
+  const [graph, setGraph] = useState<GraphView>(REPLAY_GRAPH);
+  const [hops, setHops] = useState<Hop[]>(REPLAY_HOPS);
+  const [testCode, setTestCode] = useState<string | null>(REPLAY_TEST_CODE);
+  const [bench, setBench] = useState<BenchResult | null>(REPLAY_BENCH);
+  const [evidence, setEvidence] = useState<Record<string, string>>(REPLAY_EVIDENCE);
+  const [origin, setOrigin] = useState<Origin>("replay");
   const [view, setView] = useState<"board" | "rag">("board");
-  const [live, setLive] = useState(false);
   const [sourceExcerpt, setSourceExcerpt] = useState<string | null>(null);
 
   useEffect(() => {
@@ -156,7 +170,8 @@ export default function App() {
       setHops(data.hops);
       setTestCode(data.testCode);
       setBench(data.bench);
-      setLive(true);
+      setEvidence({});
+      setOrigin("live");
     });
     return () => {
       cancelled = true;
@@ -187,12 +202,6 @@ export default function App() {
   const hopByNode = useMemo(() => {
     const map = new Map<string, Hop>();
     for (const hop of hops) map.set(hop.nodeId, hop);
-    return map;
-  }, [hops]);
-
-  const hopByNumber = useMemo(() => {
-    const map = new Map<number, Hop>();
-    for (const hop of hops) map.set(hop.hop, hop);
     return map;
   }, [hops]);
 
@@ -238,14 +247,12 @@ export default function App() {
   const selected = graph.nodes.find((node) => node.id === selectedId);
   const selectedHit = selectedId ? severityByNode.get(selectedId) : undefined;
   const selectedHop = selectedId ? hopByNode.get(selectedId) : undefined;
-  const snippet = selected ? MOCK_SNIPPETS[selected.id] : undefined;
   const evidenceRef = selectedHop?.ref ?? selected?.ref;
-  const evidenceCode = sourceExcerpt ?? snippet?.code ?? "";
-  const mechanism =
-    selectedHop?.mechanism ?? snippet?.mechanism ?? "No cascade evidence for this node yet.";
+  const evidenceCode = sourceExcerpt ?? (selectedId ? evidence[selectedId] : undefined) ?? "";
+  const mechanism = selectedHop?.mechanism ?? "No cascade evidence for this node.";
 
   useEffect(() => {
-    if (selectedId === null || !live) {
+    if (selectedId === null || origin !== "live") {
       setSourceExcerpt(null);
       return;
     }
@@ -266,7 +273,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [selectedId, live, graph, hopByNode]);
+  }, [selectedId, origin, graph, hopByNode]);
 
   const run = useCallback(() => {
     if (maxHop === 0) return;
@@ -290,7 +297,9 @@ export default function App() {
           {graph.repo.name}
           <span>@ {graph.repo.commitSha.slice(0, 7)}</span>
         </div>
-        {live ? <div className="live-pill">live artifact</div> : null}
+        <div className={`origin origin--${origin}`}>
+          {origin === "replay" ? "offline replay" : "live artifacts"}
+        </div>
         <div className="segmented">
           <button
             type="button"
@@ -304,7 +313,7 @@ export default function App() {
             className={`segmented__item ${view === "rag" ? "segmented__item--active" : ""}`}
             onClick={() => setView("rag")}
           >
-            RAG vs 4M
+            RAG vs model
           </button>
         </div>
         <div className="controls">
@@ -324,18 +333,24 @@ export default function App() {
         <aside className="rail">
           <div className="rail__title">Break this</div>
           <div className="faults">
-            {FAULTS.map((name) => (
+            {FAULTS.map((option) => (
               <button
-                key={name}
+                key={option.id}
                 type="button"
-                className={`fault ${fault === name ? "fault--active" : ""}`}
+                disabled={!option.supported}
+                title={option.reason ?? ""}
+                className={`fault ${fault === option.id ? "fault--active" : ""} ${
+                  option.supported ? "" : "fault--disabled"
+                }`}
                 onClick={() => {
-                  setFault(name);
+                  setFault(option.id);
                   reset();
                 }}
               >
-                <span className="fault__name">{name}</span>
-                <span className="fault__hops">{hops.length} hops</span>
+                <span className="fault__name">{option.id}</span>
+                <span className="fault__hops">
+                  {option.supported ? `${hops.length} hops` : "no replay"}
+                </span>
               </button>
             ))}
           </div>
@@ -348,6 +363,19 @@ export default function App() {
               </div>
             ))}
           </div>
+          {origin === "replay" ? (
+            <div className="provenance">
+              <div className="provenance__count">
+                {REPLAY_MANIFEST.requests.total} saved requests
+              </div>
+              <div>
+                map {REPLAY_MANIFEST.requests.map.attempts} (
+                {REPLAY_MANIFEST.requests.map.repairs} repair), simulate{" "}
+                {REPLAY_MANIFEST.requests.simulate.attempts}
+              </div>
+              <div>Model output is not ground truth.</div>
+            </div>
+          ) : null}
         </aside>
 
         <main className="board">
@@ -376,57 +404,80 @@ export default function App() {
             <section className="bench">
               <div className="bench__head">
                 <div>
-                  <div className="bench__eyebrow">Retrieval comparison</div>
-                  <h2 className="bench__title">BM25 RAG vs Savant 4M</h2>
+                  <div className="bench__eyebrow">Source-backed comparison</div>
+                  <h2 className="bench__title">BM25 retrieval vs model reasoning</h2>
                 </div>
                 {bench ? (
                   <div className="bench__stats">
                     <div className="bench__stat">
-                      <strong>{(bench.summary.avgDownstreamRecall * 100).toFixed(0)}%</strong>
-                      <span>RAG downstream recall</span>
+                      <strong>{formatPercent(bench.summary.avgRetrievalRecall)}</strong>
+                      <span>BM25 retrieval coverage</span>
                     </div>
                     <div className="bench__stat">
-                      <strong>100%</strong>
-                      <span>Savant downstream recall</span>
+                      <strong>
+                        {bench.summary.avgReasoningRecall === null
+                          ? "pending"
+                          : formatPercent(bench.summary.avgReasoningRecall)}
+                      </strong>
+                      <span>
+                        Model reasoning, {bench.summary.measuredScenarios}/{bench.summary.scenarios}{" "}
+                        scenarios
+                      </span>
                     </div>
                   </div>
                 ) : null}
               </div>
 
               {bench ? (
-                bench.rows.map((row) => (
-                  <div key={row.probe} className="bench__card">
-                    <div className="bench__probe">{row.probe}</div>
-                    <div className="bench__meta">
-                      top {bench.topK} chunks retrieved, {row.retrievedFiles.length} files
-                    </div>
-                    <div className="bench__table">
-                      <div className="bench__tr bench__tr--head">
-                        <span>Hop</span>
-                        <span>Node</span>
-                        <span>Savant 4M</span>
-                        <span>BM25 RAG</span>
+                <>
+                  <div className="bench__note">
+                    {bench.groundTruth.reviewed
+                      ? "Ground truth reviewed."
+                      : "Ground truth is curated from source inspection and is pending owner review."}{" "}
+                    Model output is never used as ground truth.
+                  </div>
+                  {bench.scenarios.map((scenario) => (
+                    <div key={scenario.id} className="bench__card">
+                      <div className="bench__probe">{scenario.id}</div>
+                      <div className="bench__meta">
+                        query: {scenario.query} | top {bench.topK} chunks
                       </div>
-                      {Array.from({ length: row.totalHops }, (_, index) => index + 1).map((n) => {
-                        const hop = hopByNumber.get(n);
-                        const node = hop
-                          ? graph.nodes.find((candidate) => candidate.id === hop.nodeId)
-                          : undefined;
-                        const ragHit = row.ragCoveredHops.includes(n);
-                        return (
-                          <div key={n} className="bench__tr">
-                            <span className="bench__hop">H{n}</span>
-                            <span className="bench__node">{node?.name ?? hop?.nodeId ?? "unknown"}</span>
-                            <span className="bench__ok">caught</span>
-                            <span className={ragHit ? "bench__ok" : "bench__miss"}>
-                              {ragHit ? "caught" : "missed"}
+                      <div className="bench__table">
+                        <div className="bench__tr bench__tr--head">
+                          <span>Expected file</span>
+                          <span>BM25</span>
+                          <span>Model</span>
+                        </div>
+                        {scenario.expected.map((row) => (
+                          <div key={`${row.file}:${row.startLine}`} className="bench__tr">
+                            <span className="bench__node">
+                              {row.file}:{row.startLine}
+                              <em>{row.reason}</em>
+                            </span>
+                            <span className={row.ragRetrieved ? "bench__ok" : "bench__miss"}>
+                              {row.ragRetrieved ? "hit" : "miss"}
+                            </span>
+                            <span
+                              className={
+                                row.modelCited === null
+                                  ? "bench__pending"
+                                  : row.modelCited
+                                    ? "bench__ok"
+                                    : "bench__miss"
+                              }
+                            >
+                              {row.modelCited === null
+                                ? "pending"
+                                : row.modelCited
+                                  ? "hit"
+                                  : "miss"}
                             </span>
                           </div>
-                        );
-                      })}
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))
+                  ))}
+                </>
               ) : (
                 <div className="bench__empty">
                   No benchmark artifact yet. Run `chaosmap bench` against a simulation.
@@ -442,7 +493,9 @@ export default function App() {
               <div className="drawer__eyebrow">Evidence</div>
               <h2 className="drawer__title">{selected.name}</h2>
               <div className="drawer__ref">
-                {evidenceRef ? `${evidenceRef.file}:${evidenceRef.startLine}-${evidenceRef.endLine}` : ""}
+                {evidenceRef
+                  ? `${evidenceRef.file}:${evidenceRef.startLine}-${evidenceRef.endLine}`
+                  : ""}
               </div>
               {selectedHit ? (
                 <span className={`badge badge--${selectedHit.severity}`}>
@@ -461,7 +514,7 @@ export default function App() {
                   if (testCode) void navigator.clipboard.writeText(testCode);
                 }}
               >
-                {testCode ? "Copy regression test" : "No regression test yet"}
+                {testCode ? "Copy regression test" : "No regression test"}
               </button>
             </>
           ) : (

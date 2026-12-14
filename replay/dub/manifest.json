@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "kind": "offline-replay",
+  "label": "REPLAY",
+  "description": "Sanitized replay of a saved ChaosMap run on dub. No live model calls and no API key.",
+  "model": "subq-savant-1.4",
+  "repo": {
+    "name": "dub",
+    "commitSha": "d491d094ff6d0285916338ce9df27a21690df4e8",
+    "url": "https://github.com/dubinc/dub",
+    "license": "AGPL-3.0, except directories marked (ee)"
+  },
+  "requests": {
+    "map": {
+      "attempts": 2,
+      "repairs": 1,
+      "acceptedAttempt": 2
+    },
+    "simulate": {
+      "attempts": 1,
+      "repairs": 0,
+      "acceptedAttempt": 1
+    },
+    "total": 3
+  },
+  "usage": {
+    "map": {
+      "promptTokens": 4430309,
+      "completionTokens": 88965
+    },
+    "simulate": {
+      "promptTokens": 2235548,
+      "completionTokens": 30647
+    }
+  },
+  "labels": {
+    "replay": "Saved model output replayed offline",
+    "mock": "Synthetic data, not a model run"
+  },
+  "sanitization": [
+    "absolute repository root replaced with '.'",
+    "no API keys or environment values included",
+    "source excerpts capped at 16 lines per hop"
+  ],
+  "uncertainty": [
+    "Model output is not ground truth",
+    "Benchmark expectations are curated from source inspection and require owner review"
+  ],
+  "createdAt": "2026-12-14"
+}

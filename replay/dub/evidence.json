@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "note": "Short source excerpts at the cited refs, for offline evidence display.",
+  "attribution": {
+    "repo": "dub",
+    "url": "https://github.com/dubinc/dub",
+    "license": "AGPL-3.0, except directories marked (ee)"
+  },
+  "hops": [
+    {
+      "hop": 1,
+      "nodeId": "queue:qstash",
+      "file": "apps/web/lib/webhook/qstash.ts",
+      "startLine": 92,
+      "endLine": 94,
+      "excerpt": "92:   // TODO:\n93:   // Add deduplicationId to the webhook\n94: "
+    },
+    {
+      "hop": 2,
+      "nodeId": "api:/webhooks/callback",
+      "file": "apps/web/app/api/webhooks/callback/route.ts",
+      "startLine": 62,
+      "endLine": 77,
+      "excerpt": "62:   await Promise.allSettled([\n63:     // Record the webhook event\n64:     recordWebhookEvent({\n65:       url,\n66:       event,\n67:       event_id: eventId,\n68:       http_status: status === -1 ? 503 : status,\n69:       webhook_id: webhookId,\n70:       request_body: request,\n71:       response_body: response,\n72:       message_id: sourceMessageId,\n73:     }),\n74: \n75:     // Handle the webhook delivery failure if it's the last retry\n76:     ...(isFailed ? [handleWebhookFailure(webhookId)] : []),\n77: "
+    },
+    {
+      "hop": 3,
+      "nodeId": "table:Webhook",
+      "file": "apps/web/lib/webhook/failure.ts",
+      "startLine": 12,
+      "endLine": 27,
+      "excerpt": "12: export const handleWebhookFailure = async (webhookId: string) => {\n13:   const webhook = await prisma.webhook.update({\n14:     where: {\n15:       id: webhookId,\n16:     },\n17:     data: {\n18:       consecutiveFailures: { increment: 1 },\n19:       lastFailedAt: new Date(),\n20:     },\n21:     select: {\n22:       id: true,\n23:       url: true,\n24:       secret: true,\n25:       triggers: true,\n26:       disabledAt: true,\n27:       consecutiveFailures: true,"
+    },
+    {
+      "hop": 4,
+      "nodeId": "external:tinybird",
+      "file": "apps/web/app/api/webhooks/callback/route.ts",
+      "startLine": 64,
+      "endLine": 73,
+      "excerpt": "64:     recordWebhookEvent({\n65:       url,\n66:       event,\n67:       event_id: eventId,\n68:       http_status: status === -1 ? 503 : status,\n69:       webhook_id: webhookId,\n70:       request_body: request,\n71:       response_body: response,\n72:       message_id: sourceMessageId,\n73:     }),"
+    },
+    {
+      "hop": 5,
+      "nodeId": "table:Project",
+      "file": "apps/web/lib/webhook/click-webhook-workspaces.ts",
+      "startLine": 51,
+      "endLine": 58,
+      "excerpt": "51:   await prisma.project.update({\n52:     where: {\n53:       id: workspaceId,\n54:     },\n55:     data: {\n56:       webhookEnabled: activeWebhooks.length > 0,\n57:     },\n58:   });"
+    },
+    {
+      "hop": 6,
+      "nodeId": "cache:upstash-redis",
+      "file": "apps/web/lib/webhook/click-webhook-workspaces.ts",
+      "startLine": 60,
+      "endLine": 70,
+      "excerpt": "60:   const linkClickWebhooks = activeWebhooks.filter((webhook) =>\n61:     (webhook.triggers as WebhookTrigger[])?.includes(\n62:       LINK_CLICK_WEBHOOK_TRIGGER,\n63:     ),\n64:   );\n65: \n66:   if (linkClickWebhooks.length > 0) {\n67:     await clickWebhookWorkspaces.add(workspaceId);\n68:   } else {\n69:     await clickWebhookWorkspaces.remove(workspaceId);\n70:   }"
+    },
+    {
+      "hop": 7,
+      "nodeId": "worker:send-link-clicked-webhooks",
+      "file": "apps/web/app/(ee)/api/cron/streams/send-link-clicked-webhooks/route.ts",
+      "startLine": 209,
+      "endLine": 222,
+      "excerpt": "209:       for (const entry of entries as RedisStreamEntry<ClickEventTB>[]) {\n210:         const event = entry.data;\n211:         const workspaceWebhooks = webhooksByWorkspace[event.workspace_id] ?? [];\n212: \n213:         if (workspaceWebhooks.length === 0) {\n214:           processedEntryIds.push(entry.id);\n215:           continue;\n216:         }\n217: \n218:         const workspace = workspaceById.get(event.workspace_id);\n219:         if (!workspace || workspace.usage >= workspace.usageLimit) {\n220:           processedEntryIds.push(entry.id);\n221:           continue;\n222:         }"
+    }
+  ]
+}

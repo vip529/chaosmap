@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "chaosmapCommit": "d491d094ff6d0285916338ce9df27a21690df4e8",
+  "trigger": {
+    "kind": "fault",
+    "input": "duplicate-webhook"
+  },
+  "hops": [
+    {
+      "hop": 1,
+      "nodeId": "queue:qstash",
+      "severity": "SILENT_CORRUPTION",
+      "mechanism": "Outbound webhook events are published to QStash with no deduplicationId (the code only leaves a TODO), so a retried or duplicated dispatch becomes a second message that nothing downstream can collapse back into one.",
+      "ref": {
+        "file": "apps/web/lib/webhook/qstash.ts",
+        "startLine": 92,
+        "endLine": 94
+      }
+    },
+    {
+      "hop": 2,
+      "nodeId": "api:/webhooks/callback",
+      "severity": "SILENT_CORRUPTION",
+      "mechanism": "The duplicate callback is treated as a brand-new event because the handler never keys on eventId or sourceMessageId and has no try/catch around signature verification and body parsing, so recordWebhookEvent and handleWebhookFailure run a second time.",
+      "ref": {
+        "file": "apps/web/app/api/webhooks/callback/route.ts",
+        "startLine": 62,
+        "endLine": 82
+      }
+    },
+    {
+      "hop": 3,
+      "nodeId": "table:Webhook",
+      "severity": "SILENT_CORRUPTION",
+      "mechanism": "Because failure handling is keyed only by webhookId while the duplicate is identified by eventId, every repeated callback blindly increments consecutiveFailures, so the 5/10/15 alert emails and the disable at 20 fire on inflated counts.",
+      "ref": {
+        "file": "apps/web/lib/webhook/failure.ts",
+        "startLine": 12,
+        "endLine": 63
+      }
+    },
+    {
+      "hop": 4,
+      "nodeId": "external:tinybird",
+      "severity": "SILENT_CORRUPTION",
+      "mechanism": "The same event_id is ingested into dub_webhook_events a second time, so the webhook log shows one event as two deliveries and any count or failure-rate view derived from it is inflated.",
+      "ref": {
+        "file": "apps/web/app/api/webhooks/callback/route.ts",
+        "startLine": 64,
+        "endLine": 73
+      }
+    },
+    {
+      "hop": 5,
+      "nodeId": "table:Project",
+      "severity": "GRACEFUL_DEGRADE",
+      "mechanism": "Once the inflated counter crosses the disable threshold, syncWorkspaceWebhookStatus writes webhookEnabled=false, turning off webhook delivery for the whole workspace while the rest of the product keeps serving traffic.",
+      "ref": {
+        "file": "apps/web/lib/webhook/click-webhook-workspaces.ts",
+        "startLine": 51,
+        "endLine": 58
+      }
+    },
+    {
+      "hop": 6,
+      "nodeId": "cache:upstash-redis",
+      "severity": "SILENT_CORRUPTION",
+      "mechanism": "The same sync removes the workspace from the linkClickedWebhookWorkspaces Redis set, so publishWorkspaceClickEvent stops enqueueing click events even though clicks are still being recorded.",
+      "ref": {
+        "file": "apps/web/lib/webhook/click-webhook-workspaces.ts",
+        "startLine": 60,
+        "endLine": 70
+      }
+    },
+    {
+      "hop": 7,
+      "nodeId": "worker:send-link-clicked-webhooks",
+      "severity": "SILENT_CORRUPTION",
+      "mechanism": "With every webhook for the workspace disabled, the worker finds no applicable webhooks for an entry and pushes it straight into processedEntryIds, so already-queued click events are deleted without ever being delivered.",
+      "ref": {
+        "file": "apps/web/app/(ee)/api/cron/streams/send-link-clicked-webhooks/route.ts",
+        "startLine": 209,
+        "endLine": 222
+      }
+    }
+  ],
+  "regressionTest": {
+    "filename": "duplicate-webhook-callback.chaosmap.test.ts",
+    "framework": "vitest",
+    "code": "import { beforeEach, describe, expect, it, vi } from 'vitest';\nimport { POST } from '../../app/api/webhooks/callback/route';\n\nconst mocks = vi.hoisted(() => ({\n  verifyQstashSignature: vi.fn(),\n  webhookFindUnique: vi.fn(),\n  recordWebhookEvent: vi.fn(),\n  handleWebhookFailure: vi.fn(),\n  resetWebhookFailureCount: vi.fn(),\n}));\n\nvi.mock('@/lib/cron/verify-qstash', () => ({\n  verifyQstashSignature: mocks.verifyQstashSignature,\n}));\n\nvi.mock('@/lib/prisma', () => ({\n  prisma: { webhook: { findUnique: mocks.webhookFindUnique } },\n}));\n\nvi.mock('@/lib/tinybird/record-webhook-event', () => ({\n  recordWebhookEvent: mocks.recordWebhookEvent,\n}));\n\nvi.mock('@/lib/webhook/failure', () => ({\n  handleWebhookFailure: mocks.handleWebhookFailure,\n  resetWebhookFailureCount: mocks.resetWebhookFailureCount,\n}));\n\n// QStash delivers callbacks at least once, so one failed delivery can hit the\n// endpoint twice with the same eventId.\nconst callbackRequest = () =>\n  new Request(\n    'http://localhost/api/webhooks/callback?webhookId=wh_1&eventId=evt_1&event=link.clicked&failed=true',\n    {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify({\n        status: 500,\n        url: 'https://example.com/webhook',\n        createdAt: Date.now(),\n        sourceMessageId: 'msg_1',\n        body: '',\n        sourceBody: '',\n      }),\n    },\n  );\n\ndescribe('duplicate webhook callback delivery', () => {\n  beforeEach(() => {\n    vi.clearAllMocks();\n    mocks.webhookFindUnique.mockResolvedValue({\n      id: 'wh_1',\n      receiver: 'user',\n      installationId: null,\n      consecutiveFailures: 0,\n    });\n  });\n\n  it('records one event and one failure for two deliveries of the same eventId', async () => {\n    await POST(callbackRequest());\n    await POST(callbackRequest());\n\n    expect(mocks.recordWebhookEvent).toHaveBeenCalledTimes(1);\n    expect(mocks.handleWebhookFailure).toHaveBeenCalledTimes(1);\n  });\n});",
+    "targetRef": {
+      "file": "apps/web/app/api/webhooks/callback/route.ts",
+      "startLine": 21,
+      "endLine": 82
+    }
+  }
+}

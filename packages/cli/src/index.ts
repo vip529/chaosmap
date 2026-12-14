@@ -4,10 +4,11 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Command } from "commander";
 import {
+  BenchExpectedFileSchema,
   ChaosMapSchema,
   mapRepository,
+  modelCitedFiles,
   packRepository,
-  probeFromSimulation,
   readJsonFile,
   runBench,
   savantConfigFromEnv,
@@ -150,43 +151,81 @@ program
 
 program
   .command("bench")
-  .description("Compare local BM25 retrieval against Savant's full-context cascade")
+  .description("Compare BM25 retrieval against saved model reasoning using source-backed expectations")
   .argument("<repoPath>", "path to the repository")
-  .option("--simulation <file>", "path to simulation.json")
+  .option("--expected <file>", "path to curated expected outcomes", "bench/expected.json")
+  .option("--simulation <file>", "path to a saved simulation.json")
   .option("--graph <file>", "path to chaosmap.json")
   .option("--top-k <n>", "RAG chunks to retrieve", (value) => Number.parseInt(value, 10))
   .option("--out <dir>", "artifact directory")
   .action(
     async (
       repoPath: string,
-      options: { simulation?: string; graph?: string; topK?: number; out?: string },
+      options: {
+        expected: string;
+        simulation?: string;
+        graph?: string;
+        topK?: number;
+        out?: string;
+      },
     ) => {
       const root = resolve(repoPath);
       const outDir = options.out ?? join(root, ".chaosmap");
       const graphPath = options.graph ?? join(outDir, "chaosmap.json");
-      const simulationPath = options.simulation ?? join(outDir, "simulation.json");
       const chaosmap = ChaosMapSchema.parse(await readJsonFile(graphPath));
-      const simulation = SimulationResultSchema.parse(await readJsonFile(simulationPath));
+      const expected = BenchExpectedFileSchema.parse(await readJsonFile(resolve(options.expected)));
       const snapshot = await readFile(
         join(outDir, "packed", `${chaosmap.repo.commitSha}.txt`),
         "utf8",
       );
+
+      let modelCitedByScenario: Record<string, string[]> | undefined;
+      try {
+        const simulation = SimulationResultSchema.parse(
+          await readJsonFile(options.simulation ?? join(outDir, "simulation.json")),
+        );
+        const scenario = expected.scenarios.find(
+          (candidate) =>
+            candidate.trigger === simulation.trigger.input || candidate.id === simulation.trigger.input,
+        );
+        if (scenario) {
+          modelCitedByScenario = { [scenario.id]: modelCitedFiles(simulation) };
+        }
+      } catch {
+        console.log("no saved simulation: reasoning accuracy is pending");
+      }
+
       const result = runBench({
         chaosmap,
         snapshot,
-        probes: [probeFromSimulation(simulation)],
+        expected,
+        ...(modelCitedByScenario === undefined ? {} : { modelCitedByScenario }),
         ...(options.topK === undefined ? {} : { topK: options.topK }),
       });
       const benchmarkPath = join(outDir, "benchmark.json");
       await writeFile(benchmarkPath, JSON.stringify(result, null, 2));
-      for (const row of result.rows) {
-        console.log(`probe       ${row.probe}`);
-        console.log(`savant      ${row.totalHops}/${row.totalHops} hops`);
+
+      const percent = (value: number) => `${(value * 100).toFixed(0)}%`;
+      for (const scenario of result.scenarios) {
+        console.log(`scenario    ${scenario.id}`);
+        console.log(`retrieval   ${percent(scenario.retrievalRecall)} of expected files`);
         console.log(
-          `rag         ${row.ragCoveredHops.length}/${row.totalHops} hops (missed: ${row.missedHops.join(", ") || "none"})`,
+          `reasoning   ${scenario.reasoningRecall === null ? "pending" : `${percent(scenario.reasoningRecall)} of expected files`}`,
         );
-        console.log(`downstream  ${(row.downstreamRecall * 100).toFixed(0)}% recall`);
+        for (const row of scenario.expected) {
+          const rag = row.ragRetrieved ? "rag:hit " : "rag:miss";
+          const model =
+            row.modelCited === null ? "model:pending" : row.modelCited ? "model:hit" : "model:miss";
+          console.log(`  ${rag} ${model} ${row.file}:${row.startLine}`);
+        }
       }
+      console.log(
+        `summary     retrieval ${percent(result.summary.avgRetrievalRecall)} | reasoning ${
+          result.summary.avgReasoningRecall === null
+            ? "pending"
+            : percent(result.summary.avgReasoningRecall)
+        } over ${result.summary.measuredScenarios}/${result.summary.scenarios} scenarios`,
+      );
       console.log(`benchmark   ${benchmarkPath}`);
     },
   );
@@ -220,6 +259,7 @@ program
         log: (message) => console.log(message),
       });
       console.log(`status      ${result.status}`);
+      console.log(`reason      ${result.reason}`);
       console.log(`attempts    ${result.attempts}`);
       console.log(`test        ${result.filename}`);
       console.log("output");

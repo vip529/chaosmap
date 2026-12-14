@@ -1,33 +1,70 @@
 import MiniSearch from "minisearch";
-import type { CascadeHop, ChaosMap, SimulationResult } from "./schemas";
+import { z } from "zod";
+import type { ChaosMap, SimulationResult } from "./schemas";
 
-export interface BenchProbe {
-  name: string;
-  trigger: string;
-  hops: CascadeHop[];
+export const ExpectedOutcomeSchema = z.object({
+  file: z.string().min(1),
+  startLine: z.number().int().positive(),
+  endLine: z.number().int().positive(),
+  symbol: z.string().min(1).optional(),
+  reason: z.string().min(1),
+});
+
+export const BenchScenarioSchema = z.object({
+  id: z.string().min(1),
+  trigger: z.string().min(1),
+  query: z.string().min(1),
+  expected: z.array(ExpectedOutcomeSchema).min(1),
+});
+
+export const BenchExpectedFileSchema = z.object({
+  schemaVersion: z.literal(1),
+  repo: z.string().min(1),
+  commitSha: z.string().min(1),
+  provenance: z.object({
+    method: z.string().min(1),
+    reviewed: z.boolean(),
+    note: z.string().min(1),
+  }),
+  scenarios: z.array(BenchScenarioSchema).min(1),
+});
+
+export type ExpectedOutcome = z.infer<typeof ExpectedOutcomeSchema>;
+export type BenchScenario = z.infer<typeof BenchScenarioSchema>;
+export type BenchExpectedFile = z.infer<typeof BenchExpectedFileSchema>;
+
+export interface ScenarioOutcomeRow extends ExpectedOutcome {
+  ragRetrieved: boolean;
+  modelCited: boolean | null;
 }
 
-export interface BenchRow {
-  probe: string;
+export interface BenchScenarioResult {
+  id: string;
   trigger: string;
-  totalHops: number;
-  ragCoveredHops: number[];
-  missedHops: number[];
-  hop1Covered: boolean;
-  downstreamRecall: number;
-  savantRecall: number;
+  query: string;
+  expected: ScenarioOutcomeRow[];
+  retrievalRecall: number;
+  reasoningRecall: number | null;
+  modelStatus: "measured" | "pending";
   retrievedFiles: string[];
 }
 
 export interface BenchResult {
+  version: 2;
   repo: string;
   commitSha: string;
   topK: number;
-  rows: BenchRow[];
+  groundTruth: {
+    method: string;
+    reviewed: boolean;
+    note: string;
+  };
+  scenarios: BenchScenarioResult[];
   summary: {
-    probes: number;
-    hop1Recall: number;
-    avgDownstreamRecall: number;
+    scenarios: number;
+    measuredScenarios: number;
+    avgRetrievalRecall: number;
+    avgReasoningRecall: number | null;
   };
 }
 
@@ -79,22 +116,33 @@ function chunkSection(section: PackedSection): Chunk[] {
   return chunks;
 }
 
-export function probeFromSimulation(simulation: SimulationResult): BenchProbe {
-  return {
-    name: `${simulation.trigger.kind}: ${simulation.trigger.input}`,
-    trigger: simulation.trigger.input,
-    hops: simulation.hops,
-  };
+export function modelCitedFiles(simulation: SimulationResult): string[] {
+  return [...new Set(simulation.hops.map((hop) => hop.ref.file))];
 }
 
 export interface BenchInput {
   chaosmap: ChaosMap;
   snapshot: string;
-  probes: BenchProbe[];
+  expected: BenchExpectedFile;
+  modelCitedByScenario?: Record<string, string[]>;
   topK?: number;
 }
 
+function average(values: number[]): number | null {
+  if (values.length === 0) return null;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
 export function runBench(input: BenchInput): BenchResult {
+  if (input.expected.repo !== input.chaosmap.repo.name) {
+    throw new Error(
+      `expected outcomes are for "${input.expected.repo}", not "${input.chaosmap.repo.name}"`,
+    );
+  }
+  if (input.expected.commitSha !== input.chaosmap.repo.commitSha) {
+    throw new Error("expected outcomes were curated for a different commit");
+  }
+
   const topK = input.topK ?? 12;
   const chunks = parsePackedSnapshot(input.snapshot).flatMap(chunkSection);
 
@@ -105,56 +153,59 @@ export function runBench(input: BenchInput): BenchResult {
   });
   index.addAll(chunks);
 
-  const rows: BenchRow[] = input.probes.map((probe) => {
-    const firstHop = probe.hops[0];
-    const query = [probe.trigger, firstHop?.nodeId ?? ""].join(" ");
+  const scenarios: BenchScenarioResult[] = input.expected.scenarios.map((scenario) => {
     const results = index
-      .search(query, {
-        boost: { file: 2 },
-        fuzzy: 0.1,
-        prefix: true,
-      })
+      .search(scenario.query, { boost: { file: 2 }, fuzzy: 0.1, prefix: true })
       .slice(0, topK);
     const retrievedFiles = [...new Set(results.map((result) => String(result["file"])))];
-    const fileSet = new Set(retrievedFiles);
+    const retrieved = new Set(retrievedFiles);
+    const modelFiles = input.modelCitedByScenario?.[scenario.id];
+    const modelSet = modelFiles === undefined ? null : new Set(modelFiles);
 
-    const ragCoveredHops: number[] = [];
-    const missedHops: number[] = [];
-    for (const hop of probe.hops) {
-      if (fileSet.has(hop.ref.file)) {
-        ragCoveredHops.push(hop.hop);
-      } else {
-        missedHops.push(hop.hop);
-      }
-    }
+    const rows: ScenarioOutcomeRow[] = scenario.expected.map((item) => ({
+      ...item,
+      ragRetrieved: retrieved.has(item.file),
+      modelCited: modelSet === null ? null : modelSet.has(item.file),
+    }));
 
-    const downstream = probe.hops.filter((hop) => hop.hop > 1);
-    const downstreamCovered = downstream.filter((hop) => ragCoveredHops.includes(hop.hop)).length;
-    const downstreamRecall = downstream.length === 0 ? 1 : downstreamCovered / downstream.length;
+    const retrievalHits = rows.filter((row) => row.ragRetrieved).length;
+    const modelHits = rows.filter((row) => row.modelCited === true).length;
 
     return {
-      probe: probe.name,
-      trigger: probe.trigger,
-      totalHops: probe.hops.length,
-      ragCoveredHops,
-      missedHops,
-      hop1Covered: firstHop ? ragCoveredHops.includes(firstHop.hop) : false,
-      downstreamRecall,
-      savantRecall: 1,
+      id: scenario.id,
+      trigger: scenario.trigger,
+      query: scenario.query,
+      expected: rows,
+      retrievalRecall: retrievalHits / rows.length,
+      reasoningRecall: modelSet === null ? null : modelHits / rows.length,
+      modelStatus: modelSet === null ? "pending" : "measured",
       retrievedFiles,
     };
   });
 
-  const hop1Recall =
-    rows.length === 0 ? 0 : rows.filter((row) => row.hop1Covered).length / rows.length;
-  const avgDownstreamRecall =
-    rows.length === 0 ? 0 : rows.reduce((sum, row) => sum + row.downstreamRecall, 0) / rows.length;
+  const measured = scenarios.filter((scenario) => scenario.reasoningRecall !== null);
 
   return {
+    version: 2,
     repo: input.chaosmap.repo.name,
     commitSha: input.chaosmap.repo.commitSha,
     topK,
-    rows,
-    summary: { probes: rows.length, hop1Recall, avgDownstreamRecall },
+    groundTruth: {
+      method: input.expected.provenance.method,
+      reviewed: input.expected.provenance.reviewed,
+      note: input.expected.provenance.note,
+    },
+    scenarios,
+    summary: {
+      scenarios: scenarios.length,
+      measuredScenarios: measured.length,
+      avgRetrievalRecall: average(scenarios.map((scenario) => scenario.retrievalRecall)) ?? 0,
+      avgReasoningRecall:
+        average(
+          measured
+            .map((scenario) => scenario.reasoningRecall)
+            .filter((value): value is number => value !== null),
+        ) ?? null,
+    },
   };
 }
