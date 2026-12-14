@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRef, useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Controls,
   Background,
   BackgroundVariant,
   Handle,
@@ -40,6 +41,8 @@ interface CircuitNodeData extends Record<string, unknown> {
   step?: number;
   dimmed?: boolean;
   selected?: boolean;
+  summary?: string;
+  current?: boolean;
 }
 
 type CircuitNode = Node<CircuitNodeData, "circuit">;
@@ -165,9 +168,9 @@ function formatPercent(value: number): string {
 }
 
 function useIsPhone(): boolean {
-  const [phone, setPhone] = useState(() => window.matchMedia("(max-width: 760px)").matches);
+  const [phone, setPhone] = useState(() => window.matchMedia("(max-width: 940px)").matches);
   useEffect(() => {
-    const mql = window.matchMedia("(max-width: 760px)");
+    const mql = window.matchMedia("(max-width: 940px)");
     const onChange = () => setPhone(mql.matches);
     mql.addEventListener("change", onChange);
     return () => mql.removeEventListener("change", onChange);
@@ -186,25 +189,51 @@ function Outcome({ severity }: { severity: Severity }) {
   );
 }
 
+const symbols = [
+  "M3 5h18v14H3z M3 6l9 7 9-7",
+  "M9 5L2 12l7 7m6-14 7 7-7 7",
+  "M4 18v-5m7 5V5m7 13V9",
+  "M5 4h14v16H5z M9 9h6m-6 5h4",
+  "M5 7h14v14H5z M9 7V3h6v4 M9 12h6m-6 4h3",
+  "M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5",
+  "M12 3a9 9 0 1 0 .01 0 M6 6l12 12",
+];
 function StepNodeView({ data }: NodeProps<StepNode>) {
-  const { node, severity, step, dimmed, selected } = data;
+  const i = (data.step ?? 1) - 1;
+  const reverse = Math.floor(i / 4) % 2 === 1;
   return (
     <div
-      className={`step-node ${severity ? `step-node--${severity}` : ""} ${
-        dimmed ? "step-node--quiet" : ""
-      } ${selected ? "step-node--selected" : ""}`}
+      data-tone={i % 7}
+      className={`step-node ${data.dimmed ? "step-node--quiet" : ""} ${data.current || data.selected ? "step-node--selected" : ""}`}
     >
-      <Handle type="target" position={Position.Top} className="handle" />
+      <Handle
+        type="target"
+        position={i % 4 === 0 ? Position.Top : reverse ? Position.Right : Position.Left}
+        className="handle"
+      />
       <div className="step-node__head">
-        <span className="step-node__index">Step {step}</span>
-        {severity ? (
-          <span className={`step-node__mark step-node__mark--${severity}`} aria-hidden="true">
-            {SEVERITY_MARK[severity]}
-          </span>
-        ) : null}
+        <svg
+          width="36"
+          height="36"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d={symbols[i % 7]} />
+        </svg>
+        <span className="step-node__index">Step {data.step}</span>
       </div>
-      <div className="step-node__name">{node.name}</div>
-      <Handle type="source" position={Position.Bottom} className="handle" />
+      <div className="step-node__name">{data.summary}</div>
+      <div className="component">{data.node.name}</div>
+      <Handle
+        type="source"
+        position={i % 4 === 3 ? Position.Bottom : reverse ? Position.Left : Position.Right}
+        className="handle"
+      />
     </div>
   );
 }
@@ -246,10 +275,12 @@ function PathBoard({
   playing: boolean;
   onSelect: (step: number) => void;
 }) {
-  const { setCenter, getZoom, getNode } = useReactFlow();
+  const { setViewport } = useReactFlow();
+  const area = useRef<HTMLDivElement>(null);
 
   const nodes = useMemo<StepNode[]>(() => {
     const positions = layoutPath(hops.length);
+    const summaries = scenarioConsequences(hops, "duplicate-webhook");
     return hops.map((hop, index) => {
       const node = graph.nodes.find((candidate) => candidate.id === hop.nodeId);
       const reached = activeStep === 0 || hop.hop <= activeStep;
@@ -268,6 +299,8 @@ function PathBoard({
             } satisfies GraphNode),
           severity: hop.severity,
           step: hop.hop,
+          summary: summaries?.[index] ?? hop.mechanism,
+          current: activeStep === hop.hop,
           ...(reached ? {} : { dimmed: true }),
           ...(selectedStep === hop.hop ? { selected: true } : {}),
         },
@@ -289,7 +322,7 @@ function PathBoard({
           className: reached ? "edge edge--path" : "edge edge--quiet",
           markerEnd: {
             type: MarkerType.ArrowClosed,
-            color: reached ? "#86dcc8" : "#2a3431",
+            color: reached ? "#b8683b" : "#bdbbae",
             width: 12,
             height: 12,
           },
@@ -298,31 +331,41 @@ function PathBoard({
     [hops, activeStep, playing],
   );
 
-  const focusStep = selectedStep ?? activeStep;
   useEffect(() => {
-    if (!focusStep) return;
-    const node = getNode(`step-${focusStep}`);
-    if (!node) return;
-    void setCenter(node.position.x + 130, node.position.y + 56, {
-      zoom: Math.max(getZoom(), 0.9),
-      duration: 450,
+    const el = area.current;
+    if (!el || !nodes.length) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      const right = Math.max(...nodes.map((n) => n.position.x)) + 235;
+      const bottom = Math.max(...nodes.map((n) => n.position.y)) + 166;
+      const zoom = Math.min((width - 54) / right, (height - 54) / bottom, 1.14);
+      if (zoom <= 0) return;
+      const offset = selectedStep ? (selectedStep <= 4 ? 12 : -12) : 0;
+      void setViewport({
+        x: (width - right * zoom) / 2,
+        y: (height - bottom * zoom) / 2 + offset,
+        zoom,
+      });
     });
-  }, [focusStep, getNode, getZoom, setCenter]);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [setViewport, selectedStep, nodes]);
 
   return (
-    <ReactFlow
-      nodes={nodes}
-      edges={edges}
-      nodeTypes={pathNodeTypes}
-      fitView
-      fitViewOptions={{ padding: 0.3 }}
-      nodesDraggable={false}
-      nodesConnectable={false}
-      minZoom={0.3}
-      onNodeClick={(_, node) => onSelect(Number(node.id.replace("step-", "")))}
-    >
-      <Background variant={BackgroundVariant.Dots} gap={30} size={1} color="#1d2724" />
-    </ReactFlow>
+    <div ref={area} style={{ height: "100%" }}>
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={pathNodeTypes}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        minZoom={0.3}
+        onNodeClick={(_, node) => onSelect(Number(node.id.replace("step-", "")))}
+      >
+        <Background variant={BackgroundVariant.Dots} gap={21} size={1} color="#c6c4b9" />
+      </ReactFlow>
+    </div>
   );
 }
 
@@ -352,6 +395,7 @@ function ArchitectureBoard({
   activeStep: number;
   onSelect: (step: number) => void;
 }) {
+  const [focus, setFocus] = useState("");
   const severityByNode = useMemo(() => {
     const map = new Map<string, { severity: Severity; step: number }>();
     for (const hop of hops) {
@@ -368,6 +412,7 @@ function ArchitectureBoard({
         return {
           id: node.id,
           type: "circuit",
+          className: focus === node.id ? "located" : "",
           position,
           data: {
             node,
@@ -376,7 +421,7 @@ function ArchitectureBoard({
           },
         };
       }),
-    [graph, severityByNode, activeStep],
+    [graph, severityByNode, activeStep, focus],
   );
 
   const edges = useMemo<Edge[]>(
@@ -401,26 +446,60 @@ function ArchitectureBoard({
           },
         };
       }),
-    [graph, severityByNode, activeStep],
+    [graph, severityByNode, activeStep, focus],
   );
 
+  const [flow, setFlow] = useState<import("@xyflow/react").ReactFlowInstance<CircuitNode, Edge> | null>(
+    null,
+  );
+  const center = useCallback(
+    (id: string) => {
+      const found = layoutGraph(graph).find((n) => n.node.id === id);
+      if (!flow || !found) return;
+      setFocus(id);
+      void flow.setCenter(found.position.x + 115, found.position.y + 49, {
+        zoom: 1,
+        duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200,
+      });
+    },
+    [flow, graph],
+  );
+  const id = hops[Math.max(0, activeStep - 1)]?.nodeId ?? nodes[0]?.id;
+  useEffect(() => {
+    if (id) center(id);
+  }, [id, center]);
   return (
-    <ReactFlow
-      nodes={nodes}
-      edges={edges}
-      nodeTypes={circuitNodeTypes}
-      fitView
-      fitViewOptions={{ padding: 0.2 }}
-      minZoom={0.1}
-      nodesDraggable={false}
-      nodesConnectable={false}
-      onNodeClick={(_, node) => {
-        const hit = severityByNode.get(node.id);
-        if (hit) onSelect(hit.step);
-      }}
-    >
-      <Background variant={BackgroundVariant.Dots} gap={26} size={1} color="#1d2724" />
-    </ReactFlow>
+    <>
+      <select
+        className="locate"
+        aria-label="Find a component"
+        value={focus}
+        onChange={(e) => center(e.target.value)}
+      >
+        {nodes.map((n) => (
+          <option key={n.id} value={n.id}>
+            {n.data.node.name}
+          </option>
+        ))}
+      </select>
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={circuitNodeTypes}
+        onInit={setFlow}
+        minZoom={0.1}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        onNodeClick={(_, node) => {
+          const hit = severityByNode.get(node.id);
+          if (hit) onSelect(hit.step);
+          else center(node.id);
+        }}
+      >
+        <Controls showInteractive={false} />
+        <Background variant={BackgroundVariant.Dots} gap={26} size={1} color="#c6c4b9" />
+      </ReactFlow>
+    </>
   );
 }
 
@@ -443,7 +522,12 @@ function EvidencePanel({
     <aside className="evidence" aria-label={`Source for step ${hop.hop}`}>
       <div className="evidence__head">
         <span className="evidence__step">Step {hop.hop}</span>
-        <button type="button" className="icon-btn icon-btn--small" onClick={onClose} aria-label="Close source panel">
+        <button
+          type="button"
+          className="icon-btn icon-btn--small"
+          onClick={onClose}
+          aria-label="Close source panel"
+        >
           ×
         </button>
       </div>
@@ -480,7 +564,9 @@ function ScenarioRow({ scenario }: { scenario: BenchScenarioView }) {
         search {scenario.expected.filter((row) => row.ragRetrieved).length}/{scenario.expected.length}
       </span>
       <span className="compare-row__metric">
-        {scenario.modelStatus === "pending" ? "model not measured" : `model ${hits}/${scenario.expected.length}`}
+        {scenario.modelStatus === "pending"
+          ? "model not measured"
+          : `model ${hits}/${scenario.expected.length}`}
       </span>
     </div>
   );
@@ -511,7 +597,12 @@ function ComparePanel({ bench, onClose }: { bench: BenchResult | null; onClose: 
           <h2 id="compare-title" className="compare__title">
             Compare results
           </h2>
-          <button type="button" className="icon-btn icon-btn--small" onClick={onClose} aria-label="Close comparison">
+          <button
+            type="button"
+            className="icon-btn icon-btn--small"
+            onClick={onClose}
+            aria-label="Close comparison"
+          >
             ×
           </button>
         </div>
@@ -524,19 +615,14 @@ function ComparePanel({ bench, onClose }: { bench: BenchResult | null; onClose: 
               </div>
               <div className="compare__metric">
                 <strong>
-                  {bench.summary.avgReasoningRecall === null
-                    ? "Not measured"
-                    : formatPercent(bench.summary.avgReasoningRecall)}
+                  {bench.summary.measuredScenarios} of {bench.summary.scenarios}
                 </strong>
-                <span>
-                  model traced, {bench.summary.measuredScenarios} of {bench.summary.scenarios}{" "}
-                  scenarios
-                </span>
+                <span>scenarios tested with Savant</span>
               </div>
             </div>
             <p className="compare__note">
-              Expected files come from reading the source. The model's output is scored against
-              them, never the reverse.
+              Expected files come from reading the source. The model's output is scored against them,
+              never the reverse.
               {bench.groundTruth.reviewed ? "" : " These expectations are pending owner review."}
             </p>
             <div className="compare__list">
@@ -571,7 +657,7 @@ export default function App() {
   const [selectedStep, setSelectedStep] = useState<number | null>(null);
   const [mode, setMode] = useState<"path" | "architecture">("path");
   const [compareOpen, setCompareOpen] = useState(false);
-  const [fault, setFault] = useState<string>(FAULTS[0]?.id ?? "duplicate-webhook");
+  const fault = FAULTS[0]?.id ?? "duplicate-webhook";
   const [graph, setGraph] = useState<GraphView>(REPLAY_GRAPH);
   const [hops, setHops] = useState<Hop[]>(REPLAY_HOPS);
   const [testCode, setTestCode] = useState<string | null>(REPLAY_TEST_CODE);
@@ -598,17 +684,13 @@ export default function App() {
   }, []);
 
   const maxStep = hops.length > 0 ? Math.max(...hops.map((hop) => hop.hop)) : 0;
-  const hopAt = useCallback(
-    (step: number) => hops.find((hop) => hop.hop === step),
-    [hops],
-  );
+  const hopAt = useCallback((step: number) => hops.find((hop) => hop.hop === step), [hops]);
   const selectedHop = selectedStep === null ? undefined : hopAt(selectedStep);
   const selectedNode = selectedHop
     ? graph.nodes.find((candidate) => candidate.id === selectedHop.nodeId)
     : undefined;
   const activeHop = activeStep > 0 ? hopAt(activeStep) : undefined;
-  const evidenceCode =
-    sourceExcerpt ?? (selectedHop ? evidence[selectedHop.nodeId] : undefined) ?? "";
+  const evidenceCode = sourceExcerpt ?? (selectedHop ? evidence[selectedHop.nodeId] : undefined) ?? "";
 
   useEffect(() => {
     if (!playing) return;
@@ -616,10 +698,7 @@ export default function App() {
       setPlaying(false);
       return;
     }
-    const timer = setTimeout(
-      () => setActiveStep((step) => Math.min(step + 1, maxStep)),
-      1600,
-    );
+    const timer = setTimeout(() => setActiveStep((step) => Math.min(step + 1, maxStep)), 1600);
     return () => clearTimeout(timer);
   }, [playing, activeStep, maxStep]);
 
@@ -646,9 +725,15 @@ export default function App() {
   }, [selectedStep, origin, graph, selectedHop]);
 
   const trace = () => {
+    setSelectedStep(null);
     if (activeStep === 0 || activeStep >= maxStep) setActiveStep(1);
     setPlaying(true);
   };
+
+  useEffect(() => {
+    if (!isPhone || !activeStep || mode !== "path") return;
+    document.querySelector(".sequence__row--now")?.scrollIntoView({ block: "nearest" });
+  }, [activeStep, isPhone, mode]);
 
   const reset = () => {
     setPlaying(false);
@@ -658,7 +743,8 @@ export default function App() {
 
   const stepBy = (delta: number) => {
     setPlaying(false);
-    const base = activeStep === 0 ? 1 : activeStep;
+    setSelectedStep(null);
+    const base = activeStep;
     setActiveStep(Math.max(1, Math.min(maxStep, base + delta)));
   };
 
@@ -669,27 +755,43 @@ export default function App() {
   };
 
   const actionLabel =
-    activeStep === 0
-      ? "Trace impact"
-      : playing
-        ? "Pause"
-        : activeStep >= maxStep
-          ? "Replay"
-          : "Resume";
+    activeStep === 0 ? "Trace impact" : playing ? "Pause" : activeStep >= maxStep ? "Replay" : "Resume";
 
   return (
-    <div className="app">
+    <div className={selectedHop ? "app inspecting" : "app"}>
       <header className="topbar">
         <div className="brand">
-          <span className="brand__mark" aria-hidden="true" />
+          <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
+            <path
+              stroke="#22231f"
+              strokeWidth="3"
+              fill="none"
+              d="M6 8h7q3 0 3 3v10q0 3 3 3h7M6 24h4q2 0 4-4l5-10q1-2 3-2h4"
+            />
+            {[
+              [6, 8],
+              [26, 8],
+              [6, 24],
+              [26, 24],
+            ].map(([x, y], i) => (
+              <circle key={i} cx={x} cy={y} r="4" fill={i === 1 ? "#ff7026" : "#22231f"} />
+            ))}
+          </svg>
           <span className="brand__name">ChaosMap</span>
         </div>
         <div className="topbar__meta">
           <span className="replay">
             <span className="replay__dot" aria-hidden="true" />
-            Saved replay
+            {origin === "replay" ? "Saved replay" : "Local run"}
           </span>
-          <button type="button" className="quiet-btn" onClick={() => setCompareOpen(true)}>
+          <button
+            type="button"
+            className="quiet-btn"
+            onClick={() => {
+              setPlaying(false);
+              setCompareOpen(true);
+            }}
+          >
             Compare results
           </button>
         </div>
@@ -698,13 +800,31 @@ export default function App() {
       <main className="main">
         <div className="intro">
           <div className="intro__text">
+            <div className="project">
+              {graph.repo.name} <span>/</span> {graph.repo.commitSha.slice(0, 7)}
+            </div>
             <h1 className="intro__title">Duplicate webhook</h1>
             <p className="intro__line" aria-live="polite">
-              {activeHop ? stepConsequence(activeHop, consequences) : ""}
+              {activeHop
+                ? stepConsequence(activeHop, consequences)
+                : "What happens if the same event arrives twice?"}
             </p>
           </div>
           <div className="controls" role="group" aria-label="Trace controls">
             <button type="button" className="action" onClick={playing ? () => setPlaying(false) : trace}>
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d={playing ? "M8 5v14M16 5v14" : "M2 12h5l3-8 4 16 3-8h5"} />
+              </svg>
               {actionLabel}
             </button>
             <div className="stepper">
@@ -752,6 +872,7 @@ export default function App() {
                     >
                       <button
                         type="button"
+                        data-tone={(hop.hop - 1) % 7}
                         className={`sequence__row ${reached ? "sequence__row--reached" : ""} ${
                           selectedStep === hop.hop ? "sequence__row--selected" : ""
                         } ${now ? "sequence__row--now" : ""}`}
@@ -803,22 +924,21 @@ export default function App() {
           <button
             type="button"
             className="quiet-btn"
-            onClick={() => setMode(mode === "path" ? "architecture" : "path")}
+            onClick={() => {
+              setPlaying(false);
+              setSelectedStep(null);
+              setMode(mode === "path" ? "architecture" : "path");
+            }}
           >
             {mode === "path" ? "Show full architecture" : "Back to impact path"}
           </button>
           <div className="provenance">
-            <span>
-              {graph.repo.name} @ {graph.repo.commitSha.slice(0, 7)}
-            </span>
             <span>Predicted path</span>
             {origin === "replay" ? (
               <span>
-                {REPLAY_MANIFEST.requests.total} requests ·{" "}
-                {REPLAY_MANIFEST.requests.map.repairs} repair
+                {REPLAY_MANIFEST.requests.total} requests · {REPLAY_MANIFEST.requests.map.repairs} repair
               </span>
             ) : null}
-            <span>Model output, not ground truth</span>
           </div>
         </div>
       </main>

@@ -24,8 +24,8 @@ export interface PositionedNode {
 
 export function layoutPath(count: number): Array<{ x: number; y: number }> {
   return Array.from({ length: count }, (_, index) => ({
-    x: (index % 2) * 320,
-    y: Math.floor(index / 2) * 132,
+    x: (Math.floor(index / 4) % 2 ? 3 - (index % 4) : index % 4) * 290,
+    y: Math.floor(index / 4) * 240,
   }));
 }
 
@@ -37,7 +37,7 @@ export function layoutGraph(graph: { nodes: GraphNode[] }): PositionedNode[] {
     counts[lane] = index + 1;
     return {
       node,
-      position: { x: 40 + lane * 330, y: 40 + index * 116 },
+      position: { x: 40 + lane * 330, y: 40 + index * 150 },
     };
   });
 }
