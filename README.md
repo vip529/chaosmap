@@ -21,7 +21,9 @@ Open the local URL printed in the terminal. Select **Trace impact** to follow a 
 
 Savant reads the packed repository with line numbers to map dependencies. ChaosMap checks the file and line references against the checkout. Savant then reads the code, map and proposed fault together to predict the chain of effects and draft a regression test.
 
-The [saved run](replay/dub/manifest.json) used 2,235,548 input tokens for the simulation. The seven steps are predictions. Only the duplicate webhook has a saved result across the three comparison scenarios.
+The [saved run](replay/dub/manifest.json) used 2,235,548 input tokens for the simulation. The seven steps are predictions. All three comparison scenarios were rerun on the pinned map; combined metrics are documented in [docs/benchmarks.md](docs/benchmarks.md). The bundled replay covers the duplicate webhook.
+
+Measured retrieval, reasoning, causal support, guard checks and their limitations are documented in [docs/benchmarks.md](docs/benchmarks.md). Model output is never used as ground truth.
 
 [Analyze your own repository, verify tests and compare results](docs/usage.md)
 

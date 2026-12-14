@@ -46,4 +46,18 @@ Limitations:
 
 ## Live rerun after the fixes
 
-The three scenarios are rerun on the same map with the same shared scenario descriptions and explicit start nodes, one request at a time, in `.chaosmap/final-dec14/<scenario>`. Results are added here after they complete.
+All three scenarios ran on the same map (`d491d09`) with the shared scenario descriptions and explicit start nodes, one request at a time. Each needed 2 attempts: attempt 1 was rejected for one issue and attempt 2 was accepted. Sources: `.chaosmap/final-dec14/<scenario>` (local, untracked).
+
+| Scenario | Retrieval lines | Model lines | Causal support | Guard recall | Test |
+| --- | --- | --- | --- | --- | --- |
+| duplicate-webhook | 0.67 | 0.67 | 0.50 | 0.50 | pending |
+| redis-down | 0.25 | 0.50 | 0.00 | 0.00 | pending |
+| db-timeout | 0.67 | 0.33 | 0.00 | 1.00 | pending |
+
+Combined: retrieval line recall 0.53, model line recall 0.50, causal support 0.17, guard recall 0.50.
+
+Usage: 13,418,689 prompt tokens and 80,973 completion tokens across 6 requests. Each scenario was one request at a time; no request was repeated for a scenario that already had a saved result.
+
+Against the historical baseline: model line recall 0.42 to 0.50, guard recall 0.33 to 0.50, causal support 0.23 to 0.17 (worse). The architecture map does not explain most consecutive transitions, so most steps remain `predicted` rather than `source_supported`.
+
+Every generated regression test is unverified. They target Dub, whose dependencies are not installed, and running them would require real services. No unsandboxed execution was attempted. Only the reviewed fixture test was executed, in disposable isolation with a passing control.

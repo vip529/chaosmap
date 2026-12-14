@@ -1,7 +1,7 @@
 {
   "note": "Historical saved runs, re-scored with the current expectations. Model output is not ground truth. Ground truth is pending owner review.",
   "commitSha": "d491d094ff6d0285916338ce9df27a21690df4e8",
-  "generatedAt": "2026-12-14T03:41:40.298Z",
+  "generatedAt": "2026-12-14T03:54:57.574Z",
   "scenarios": [
     {
       "id": "duplicate-webhook",
@@ -27,7 +27,7 @@
           "reason": "The callback records each delivery and runs failure handling without keying on the event id.",
           "ragRetrieved": false,
           "ragLineOverlap": false,
-          "modelLineOverlap": true,
+          "modelLineOverlap": false,
           "modelCited": true
         },
         {
@@ -57,14 +57,14 @@
           "endLine": 82,
           "reason": "The callback has no event-id idempotency guard.",
           "ragLineOverlap": false,
-          "modelLineOverlap": true
+          "modelLineOverlap": false
         }
       ],
       "retrievalRecall": 0.6666666666666666,
       "reasoningRecall": 1,
       "retrievalLineRecall": 0.6666666666666666,
-      "reasoningLineRecall": 1,
-      "guardRecall": 1,
+      "reasoningLineRecall": 0.6666666666666666,
+      "guardRecall": 0.5,
       "causalSupport": 0.5,
       "testVerification": "pending",
       "modelStatus": "measured",
@@ -79,11 +79,11 @@
         "apps/web/app/(ee)/api/cron/sitemaps/queue/route.ts",
         "apps/web/app/(ee)/api/stripe/webhook/customer-subscription-deleted.ts"
       ],
-      "source": ".chaosmap/scoped-dec14/duplicate-webhook",
+      "source": ".chaosmap/final-dec14/duplicate-webhook",
       "usage": {
-        "promptTokens": 4472742,
-        "completionTokens": 29123,
-        "totalTokens": 4501865
+        "promptTokens": 4473199,
+        "completionTokens": 32232,
+        "totalTokens": 4505431
       },
       "attempts": 2
     },
@@ -133,8 +133,8 @@
           "reason": "The caller is fire-and-forget through waitUntil, so failures surface asynchronously.",
           "ragRetrieved": true,
           "ragLineOverlap": false,
-          "modelLineOverlap": false,
-          "modelCited": false
+          "modelLineOverlap": true,
+          "modelCited": true
         }
       ],
       "guards": [
@@ -156,11 +156,11 @@
         }
       ],
       "retrievalRecall": 0.5,
-      "reasoningRecall": 0.5,
+      "reasoningRecall": 0.75,
       "retrievalLineRecall": 0.25,
-      "reasoningLineRecall": 0.25,
+      "reasoningLineRecall": 0.5,
       "guardRecall": 0,
-      "causalSupport": 0.2,
+      "causalSupport": 0,
       "testVerification": "pending",
       "modelStatus": "measured",
       "retrievedFiles": [
@@ -175,11 +175,11 @@
         "apps/web/lib/api/links/cache.ts",
         "apps/web/app/(ee)/api/track/visit/route.ts"
       ],
-      "source": ".chaosmap/launch-dec14/redis-down",
+      "source": ".chaosmap/final-dec14/redis-down",
       "usage": {
-        "promptTokens": 4472882,
-        "completionTokens": 39544,
-        "totalTokens": 4512426
+        "promptTokens": 4472517,
+        "completionTokens": 23508,
+        "totalTokens": 4496025
       },
       "attempts": 2
     },
@@ -207,8 +207,8 @@
           "reason": "The batched delete runs in a transaction without explicit timeout or maxWait.",
           "ragRetrieved": true,
           "ragLineOverlap": true,
-          "modelLineOverlap": false,
-          "modelCited": false
+          "modelLineOverlap": true,
+          "modelCited": true
         },
         {
           "file": "apps/web/app/(ee)/api/cron/cleanup/link-retention/route.ts",
@@ -219,7 +219,7 @@
           "ragRetrieved": true,
           "ragLineOverlap": true,
           "modelLineOverlap": false,
-          "modelCited": false
+          "modelCited": true
         }
       ],
       "guards": [
@@ -229,14 +229,14 @@
           "endLine": 100,
           "reason": "The transaction has no timeout or maxWait guard.",
           "ragLineOverlap": true,
-          "modelLineOverlap": false
+          "modelLineOverlap": true
         }
       ],
       "retrievalRecall": 0.6666666666666666,
-      "reasoningRecall": 0,
+      "reasoningRecall": 0.6666666666666666,
       "retrievalLineRecall": 0.6666666666666666,
-      "reasoningLineRecall": 0,
-      "guardRecall": 0,
+      "reasoningLineRecall": 0.3333333333333333,
+      "guardRecall": 1,
       "causalSupport": 0,
       "testVerification": "pending",
       "modelStatus": "measured",
@@ -253,11 +253,11 @@
         "apps/web/lib/jobs/outbox.ts",
         "apps/web/lib/zod/schemas/links.ts"
       ],
-      "source": ".chaosmap/launch-dec14/db-timeout",
+      "source": ".chaosmap/final-dec14/db-timeout",
       "usage": {
-        "promptTokens": 4472833,
-        "completionTokens": 6247,
-        "totalTokens": 4479080
+        "promptTokens": 4472973,
+        "completionTokens": 25233,
+        "totalTokens": 4498206
       },
       "attempts": 2
     }
@@ -266,10 +266,10 @@
     "scenarios": 3,
     "measured": 3,
     "retrievalLineRecall": 0.5277777777777778,
-    "modelLineRecall": 0.4166666666666667,
-    "causalSupport": 0.2333333333333333,
-    "guardRecall": 0.3333333333333333,
-    "promptTokens": 13418457,
-    "completionTokens": 74914
+    "modelLineRecall": 0.49999999999999994,
+    "causalSupport": 0.16666666666666666,
+    "guardRecall": 0.5,
+    "promptTokens": 13418689,
+    "completionTokens": 80973
   }
 }

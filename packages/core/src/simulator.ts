@@ -7,6 +7,7 @@ import { packRepository, type PackResult } from "./packer";
 import {
   CascadeHopSchema,
   SimulationResultSchema,
+  type CascadeHop,
   type ChaosMap,
   type SimulationResult,
 } from "./schemas";
@@ -141,6 +142,29 @@ ${shown.map((issue) => `- ${issue}`).join("\n")}${extra}
 Keep valid hops unchanged, correct or remove invalid ones, and do not invent files or line numbers. Return only JSON.`;
 }
 
+export function causalWarningsFor(chaosmap: ChaosMap, hops: CascadeHop[]): string[] {
+  const warnings: string[] = [];
+  const edgePairs = new Set(chaosmap.edges.map((edge) => `${edge.from}->${edge.to}`));
+  for (const [index, hop] of hops.entries()) {
+    const previous = hops[index - 1];
+    if (previous && !edgePairs.has(`${previous.nodeId}->${hop.nodeId}`)) {
+      warnings.push(
+        `hop ${hop.hop}: unsupported causal jump from ${previous.nodeId} to ${hop.nodeId} (no directed edge in the chaos map)`,
+      );
+    }
+    const failureWords = /throw|error|fail|reject|timeout|crash|\b5\d\d\b/i;
+    if (hop.effect === "success" && failureWords.test(hop.mechanism)) {
+      warnings.push(`hop ${hop.hop}: effect is "success" but the mechanism describes a failure`);
+    }
+    if (hop.effect === "recovery" && /no |without |missing /i.test(hop.mechanism)) {
+      warnings.push(
+        `hop ${hop.hop}: effect is "recovery" but the mechanism describes a missing guard`,
+      );
+    }
+  }
+  return warnings;
+}
+
 export async function simulateRepository(options: SimulateOptions): Promise<SimulateResult> {
   const log = options.log ?? (() => {});
   const outDir = options.outDir ?? join(options.root, ".chaosmap");
@@ -195,20 +219,13 @@ export async function simulateRepository(options: SimulateOptions): Promise<Simu
     }
 
     const issues: string[] = [];
-    const causalWarnings: string[] = [];
+    const causalWarnings = causalWarningsFor(options.chaosmap, payload.hops);
     const issue = startIssue(startNode, payload.hops[0]?.nodeId);
     if (issue) issues.push(issue);
-    const edgePairs = new Set(options.chaosmap.edges.map((edge) => `${edge.from}->${edge.to}`));
     for (const [index, hop] of payload.hops.entries()) {
       if (hop.hop !== index + 1) issues.push("Number hops consecutively from 1.");
       if (!nodeIds.has(hop.nodeId)) {
         issues.push(`hop ${hop.hop}: nodeId "${hop.nodeId}" does not exist in the architecture graph`);
-      }
-      const previous = payload.hops[index - 1];
-      if (previous && !edgePairs.has(`${previous.nodeId}->${hop.nodeId}`)) {
-        causalWarnings.push(
-          `hop ${hop.hop}: unsupported causal jump from ${previous.nodeId} to ${hop.nodeId} (no directed edge in the chaos map)`,
-        );
       }
     }
     for (const warning of causalWarnings) log(`causal warning: ${warning}`);

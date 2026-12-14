@@ -40,7 +40,9 @@ for (const scenario of expected.scenarios) {
     hops: Array<{ nodeId: string; ref: { file: string; startLine: number; endLine: number } }>;
     regressionTest?: { targetRef: { file: string; startLine: number; endLine: number } };
   }>(path.join(source, "simulation.json"));
-  const chaosmap = read<{ repo: { commitSha: string } }>(path.join(source, "chaosmap.json"));
+  const graphPath = fs.existsSync(path.join(source, "chaosmap.json"))
+    ? path.join(source, "chaosmap.json")
+    : ".chaosmap/dub/chaosmap.json";
   const summary = fs.existsSync(path.join(source, "simulate.summary.json"))
     ? read<Summary>(path.join(source, "simulate.summary.json"))
     : {};
@@ -48,7 +50,7 @@ for (const scenario of expected.scenarios) {
   const verify = fs.existsSync(verifyPath) ? read<{ status?: string }>(verifyPath) : null;
 
   const result = runBench({
-    chaosmap: JSON.parse(fs.readFileSync(path.join(source, "chaosmap.json"), "utf8")),
+    chaosmap: JSON.parse(fs.readFileSync(graphPath, "utf8")),
     snapshot: packedSnapshot(source),
     expected: { ...expected, scenarios: [scenario] },
     modelRefsByScenario: { [scenario.id]: simulation.hops.map((hop) => hop.ref) },
