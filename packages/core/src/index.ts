@@ -2,6 +2,8 @@ export * from "./schemas";
 export * from "./savant";
 export * from "./packer";
 export * from "./citations";
+export * from "./cascade";
+export * from "./dependencyGraph";
 export * from "./evidence";
 export * from "./mapper";
 export * from "./simulator";

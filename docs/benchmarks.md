@@ -44,6 +44,14 @@ Limitations:
 - Test verification is pending for every historical run.
 - The packed snapshot is cached by commit SHA, so the same 1.87M-token input was reused rather than re-packed.
 
+## Bounded live capture, Dec 13
+
+One bounded full-context request on `db-timeout` (one request, no repairs) completed at 23:34 PST on Dec 13, inside the free window. It used 2,235,674 prompt tokens and 15,589 completion tokens, with 1 attempt and a cache hit on the packed snapshot. It returned one combined step citing `apps/web/lib/api/links/bulk-delete-links.ts:69-99`.
+
+Offline score against the curated expectations: retrieval line overlap 0.67, model line overlap 0.33, guard reach 1.00, causal support not applicable (single step), test verification pending. A single combined step is low resolution, and model output is not ground truth. Exact prompt, raw output, metadata and timing are in `.chaosmap/capture-dec13/db-timeout/` (local, untracked, no secrets).
+
+No further live calls were made: the free window ended and no paid calls are allowed.
+
 ## Live rerun after the fixes
 
 All three scenarios ran on the same map (`d491d09`) with the shared scenario descriptions and explicit start nodes, one request at a time. Each needed 2 attempts: attempt 1 was rejected for one issue and attempt 2 was accepted. Sources: `.chaosmap/final-dec14/<scenario>` (local, untracked).

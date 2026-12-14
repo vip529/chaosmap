@@ -43,6 +43,11 @@ export interface Hop {
   hop: number;
   nodeId: string;
   severity: Severity;
+  effect?: string;
+  guardCondition?: string;
+  predecessors?: number[];
+  branch?: string;
+  terminal?: boolean;
   mechanism: string;
   ref?: Ref;
 }

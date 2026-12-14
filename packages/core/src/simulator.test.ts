@@ -36,7 +36,7 @@ describe("causalWarningsFor", () => {
   it("flags an unsupported causal jump", () => {
     const warnings = causalWarningsFor(chaosmap, [hop(1, "a"), hop(2, "b"), hop(3, "c")]);
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain("unsupported causal jump from b to c");
+    expect(warnings[0]).toContain("unsupported causal jump from b (step 2) to c");
   });
 
   it("flags a success effect that describes a failure", () => {

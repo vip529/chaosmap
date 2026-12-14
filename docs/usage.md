@@ -56,6 +56,10 @@ Both methods receive the same scenario description and starting node. The simula
 
 The CLI also reports line overlap. A matching citation does not prove the proposed effect occurred.
 
+Steps may be branching: a step can list explicit `predecessors`, a `branch` name and a `terminal` flag, and the model can propose missing relationships in `proposedEdges` with a source ref. Proposed edges are validated like other citations but stay unconfirmed; they are never counted as source support. Each step's evidence state is `predicted`, `source_supported` (an independently resolved forward import plus verified lines) or `experimentally_verified` (only after an isolated test reproduces the declared assertion). The first step and a bare map edge never earn source support.
+
+The disposable Docker sandbox used to check generated tests is described in `sandbox/README.md`, with results in `sandbox/results.json`.
+
 ### Check duplicate callback behavior
 
 With the trusted pinned Dub checkout in `fixtures/repos/dub`, run `node scripts/check-dub-callback.mjs` on Node.js 24. It invokes the real callback and failure counter with in-memory dependencies. It checks four sequential pairs of status codes for one event ID. Two successful callbacks record two events with no failures. Two failed callbacks increment the counter twice. A success after a failure resets the counter. This test does not simulate queue delivery, database concurrency or automatic disablement.

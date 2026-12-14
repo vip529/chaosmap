@@ -675,6 +675,21 @@ button {
   line-height: 1.5;
 }
 
+.evidence__lineage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+
+.evidence__lineage span {
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
 .evidence__copy {
   align-self: flex-start;
   border: 1px solid var(--line);

@@ -544,6 +544,15 @@ function EvidencePanel({
           <em>{evidenceState.detail}</em>
         </div>
       ) : null}
+      <div className="evidence__lineage">
+        {hop.effect ? <span>{hop.effect}</span> : null}
+        {hop.predecessors && hop.predecessors.length > 0 ? (
+          <span>follows step {hop.predecessors.join(", ")}</span>
+        ) : null}
+        {hop.branch ? <span>{hop.branch} branch</span> : null}
+        {hop.terminal ? <span>terminal</span> : null}
+        {hop.guardCondition ? <span>guard: {hop.guardCondition}</span> : null}
+      </div>
       <p className="evidence__consequence">{consequenceText}</p>
       {code ? (
         <pre className="source-lines">{code}</pre>

@@ -84,7 +84,18 @@ export const CascadeHopSchema = z.object({
   severity: SeveritySchema,
   effect: CascadeEffectSchema.optional(),
   guardCondition: z.string().min(1).optional(),
+  predecessors: z.array(z.number().int().positive()).optional(),
+  branch: z.string().min(1).optional(),
+  terminal: z.boolean().optional(),
   mechanism: z.string().min(1),
+  ref: RefSchema,
+});
+
+export const ProposedEdgeSchema = z.object({
+  from: z.string().min(1),
+  to: z.string().min(1),
+  kind: EdgeKindSchema,
+  condition: z.string().min(1).optional(),
   ref: RefSchema,
 });
 
@@ -110,6 +121,7 @@ export const SimulationResultSchema = z.object({
   }),
   hops: z.array(CascadeHopSchema).min(1),
   evidence: z.array(StepEvidenceSchema).optional(),
+  proposedEdges: z.array(ProposedEdgeSchema).optional(),
   regressionTest: z
     .object({
       filename: z.string().min(1),
@@ -130,6 +142,7 @@ export type ChaosMap = z.infer<typeof ChaosMapSchema>;
 export type Severity = z.infer<typeof SeveritySchema>;
 export type CascadeEffect = z.infer<typeof CascadeEffectSchema>;
 export type CascadeHop = z.infer<typeof CascadeHopSchema>;
+export type ProposedEdge = z.infer<typeof ProposedEdgeSchema>;
 export type EvidenceState = z.infer<typeof EvidenceStateSchema>;
 export type StepEvidence = z.infer<typeof StepEvidenceSchema>;
 export type SimulationResult = z.infer<typeof SimulationResultSchema>;

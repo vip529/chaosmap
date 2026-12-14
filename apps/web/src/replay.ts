@@ -75,11 +75,31 @@ export const REPLAY_GRAPH: GraphView = {
   ),
 };
 
-export const REPLAY_HOPS: Hop[] = simulationRaw.hops.map((hop) => ({
+interface ReplayHop {
+  hop: number;
+  nodeId: string;
+  severity: string;
+  mechanism: string;
+  ref: { file: string; startLine: number; endLine: number };
+  effect?: string;
+  guardCondition?: string;
+  predecessors?: number[];
+  branch?: string;
+  terminal?: boolean;
+}
+
+const replayHops: ReplayHop[] = simulationRaw.hops;
+
+export const REPLAY_HOPS: Hop[] = replayHops.map((hop) => ({
   hop: hop.hop,
   nodeId: hop.nodeId,
   severity: toSeverity(hop.severity),
   mechanism: hop.mechanism,
+  ...(hop.effect ? { effect: hop.effect } : {}),
+  ...(hop.guardCondition ? { guardCondition: hop.guardCondition } : {}),
+  ...(hop.predecessors ? { predecessors: hop.predecessors } : {}),
+  ...(hop.branch ? { branch: hop.branch } : {}),
+  ...(hop.terminal ? { terminal: hop.terminal } : {}),
   ref: {
     file: hop.ref.file,
     startLine: hop.ref.startLine,
