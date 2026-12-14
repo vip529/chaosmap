@@ -22,6 +22,8 @@ import {
   REPLAY_GRAPH,
   REPLAY_HOPS,
   REPLAY_MANIFEST,
+  REPLAY_MAP_TOKENS,
+  REPLAY_SCENARIOS,
   REPLAY_TEST_CODE,
 } from "./replay";
 import type {
@@ -48,7 +50,7 @@ interface CircuitNodeData extends Record<string, unknown> {
 type CircuitNode = Node<CircuitNodeData, "circuit">;
 type StepNode = Node<CircuitNodeData, "step">;
 
-const LIVE_REPOS = ["dub", "dub-smoke"];
+const LIVE_REPOS = ["mine", "dub", "dub-smoke"];
 
 const SEVERITY_WORD: Record<Severity, string> = {
   HARD_CRASH: "Stops working",
@@ -147,7 +149,9 @@ interface LiveArtifacts {
 }
 
 async function fetchLiveArtifacts(): Promise<LiveArtifacts | null> {
-  for (const repo of LIVE_REPOS) {
+  const available = await fetchJson("/api/artifacts/available");
+  if (!Array.isArray(available)) return null;
+  for (const repo of LIVE_REPOS.filter((name) => available.includes(name))) {
     const graph = await fetchJson(`/api/artifacts/chaosmap?repo=${repo}`);
     if (!isGraphView(graph)) continue;
     const simulation = parseSimulation(await fetchJson(`/api/artifacts/simulation?repo=${repo}`));
@@ -275,6 +279,7 @@ function PathBoard({
   activeStep,
   selectedStep,
   playing,
+  consequences,
   onSelect,
 }: {
   hops: Hop[];
@@ -282,6 +287,7 @@ function PathBoard({
   activeStep: number;
   selectedStep: number | null;
   playing: boolean;
+  consequences: readonly string[] | null;
   onSelect: (step: number) => void;
 }) {
   const { setViewport } = useReactFlow();
@@ -289,7 +295,7 @@ function PathBoard({
 
   const { positions, parents, branched } = useMemo(() => layoutCascade(hops), [hops]);
   const nodes = useMemo<StepNode[]>(() => {
-    const summaries = scenarioConsequences(hops, "duplicate-webhook");
+    const summaries = consequences;
     return hops.map((hop, index) => {
       const node = graph.nodes.find((candidate) => candidate.id === hop.nodeId);
       const reached = activeStep === 0 || hop.hop <= activeStep;
@@ -316,7 +322,7 @@ function PathBoard({
         },
       };
     });
-  }, [hops, graph, activeStep, selectedStep, positions, branched]);
+  }, [hops, graph, activeStep, selectedStep, positions, branched, consequences]);
 
   const edges = useMemo<Edge[]>(
     () =>
@@ -350,6 +356,18 @@ function PathBoard({
       const bottom = Math.max(...nodes.map((n) => n.position.y)) + 166;
       const zoom = Math.min((width - 54) / right, (height - 54) / bottom, 1.14);
       if (zoom <= 0) return;
+      if (zoom < 0.72) {
+        const focus = nodes.find((n) => n.data.step === (selectedStep ?? (activeStep || 1))) ?? nodes[0]!;
+        void setViewport(
+          {
+            x: width / 2 - (focus.position.x + 117) * 0.72,
+            y: height / 2 - (focus.position.y + 83) * 0.72,
+            zoom: 0.72,
+          },
+          { duration: 450 },
+        );
+        return;
+      }
       const offset = selectedStep ? (selectedStep <= 4 ? 12 : -12) : 0;
       void setViewport({
         x: (width - right * zoom) / 2,
@@ -359,7 +377,7 @@ function PathBoard({
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [setViewport, selectedStep, nodes]);
+  }, [setViewport, selectedStep, activeStep, nodes]);
 
   return (
     <div ref={area} style={{ height: "100%" }}>
@@ -384,6 +402,7 @@ function PathStage(props: {
   activeStep: number;
   selectedStep: number | null;
   playing: boolean;
+  consequences: readonly string[] | null;
   onSelect: (step: number) => void;
 }) {
   return (
@@ -676,6 +695,110 @@ function ComparePanel({ bench, source, onClose }: { source: string; bench: Bench
   );
 }
 
+function millions(tokens: number): string {
+  return `${(tokens / 1_000_000).toFixed(1)}M`;
+}
+
+function AddRepo({
+  live,
+  onClose,
+  onStarted,
+}: {
+  live: boolean;
+  onClose: () => void;
+  onStarted: (id: string, repo: string) => void;
+}) {
+  const [source, setSource] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const submit = async () => {
+    setSending(true);
+    setError(null);
+    const response = await fetch("/api/repos", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ source }),
+    }).catch(() => null);
+    const data = (await response?.json().catch(() => null)) as { id?: string; repo?: string; error?: string } | null;
+    setSending(false);
+    if (!response?.ok || !data?.id || !data.repo) {
+      setError(data?.error ?? "Adding a repository needs the ChaosMap dev server.");
+      return;
+    }
+    onStarted(data.id, data.repo);
+  };
+  return (
+    <div className="compare-backdrop" onClick={onClose}>
+      <form
+        className="compare"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-title"
+        onClick={(event) => event.stopPropagation()}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <div className="compare__head">
+          <h2 id="add-title" className="compare__title">
+            Add a repository
+          </h2>
+          <button type="button" className="icon-btn icon-btn--small" onClick={onClose} aria-label="Close">
+            ×
+          </button>
+        </div>
+        <p className="compare__note">
+          Paste a public GitHub URL or the full path of a Git folder on this computer. Savant reads the whole codebase
+          once to map it. That takes a few minutes and uses your SubQ credits.
+        </p>
+        <label className="own__label" htmlFor="add-source">
+          GitHub URL or folder
+        </label>
+        <input
+          id="add-source"
+          className="own__input"
+          value={source}
+          placeholder="https://github.com/owner/repo"
+          onChange={(event) => setSource(event.target.value)}
+          autoFocus
+        />
+        {error ? <p className="own__error">{error}</p> : null}
+        {!live ? <p className="own__error">Add SUBQ_API_KEY to .env first.</p> : null}
+        <button type="submit" className="action" disabled={!live || sending || source.trim().length < 3}>
+          {sending ? "Starting" : "Map repository"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+interface TraceCapabilities {
+  live: boolean;
+  repos: string[];
+}
+
+interface TraceJobView {
+  id: string;
+  kind: "trace" | "map";
+  repo: string;
+  status: "running" | "done" | "failed";
+  line: string;
+}
+
+function lastUsefulLine(log: unknown): string {
+  if (!Array.isArray(log)) return "";
+  const lines = log.filter((line): line is string => typeof line === "string");
+  return lines[lines.length - 1] ?? "";
+}
+
 export default function App() {
   const isPhone = useIsPhone();
   const [playing, setPlaying] = useState(false);
@@ -691,13 +814,22 @@ export default function App() {
   const [evidence, setEvidence] = useState<Record<string, string>>(REPLAY_EVIDENCE);
   const [origin, setOrigin] = useState<Origin>("replay");
   const [sourceExcerpt, setSourceExcerpt] = useState<string | null>(null);
-  const consequences = scenarioConsequences(hops, fault);
+  const [scenarioId, setScenarioId] = useState("duplicate-webhook");
+  const [addOpen, setAddOpen] = useState(false);
+  const [caps, setCaps] = useState<TraceCapabilities | null>(null);
+  const [traceRepo, setTraceRepo] = useState("");
+  const [question, setQuestion] = useState("");
+  const [job, setJob] = useState<TraceJobView | null>(null);
+  const [traceError, setTraceError] = useState<string | null>(null);
+  const scenario = REPLAY_SCENARIOS.find((candidate) => candidate.id === scenarioId) ?? REPLAY_SCENARIOS[0]!;
+  const consequences = origin === "replay" ? scenario.consequences : scenarioConsequences(hops, fault);
 
   useEffect(() => {
     let cancelled = false;
     void fetchLiveArtifacts().then((data) => {
       if (cancelled || !data) return;
       setFault(data.fault);
+      if (data.fault !== "duplicate-webhook") setQuestion(data.fault);
       setGraph(data.graph);
       setHops(data.hops);
       setTestCode(data.testCode);
@@ -709,6 +841,78 @@ export default function App() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    void fetchJson("/api/trace/capabilities").then((data) => {
+      if (!data || typeof data !== "object") return;
+      const value = data as Partial<TraceCapabilities>;
+      const repos = Array.isArray(value.repos) ? value.repos.filter((repo): repo is string => typeof repo === "string") : [];
+      setCaps({ live: value.live === true, repos });
+      setTraceRepo(repos[0] ?? "");
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!job || job.status !== "running") return;
+    const timer = setInterval(() => {
+      void fetchJson(`/api/trace/${job.id}`).then(async (data) => {
+        if (!data || typeof data !== "object") return;
+        const value = data as { status?: TraceJobView["status"]; log?: unknown };
+        const status = value.status ?? "running";
+        setJob({ ...job, status, line: lastUsefulLine(value.log) });
+        if (status === "failed") {
+          setTraceError(`That did not finish: ${lastUsefulLine(value.log) || "see the terminal running ChaosMap"}`);
+          return;
+        }
+        if (status !== "done") return;
+        if (job.kind === "map") {
+          const nextCaps = await fetchJson("/api/trace/capabilities");
+          const repos = (nextCaps as Partial<TraceCapabilities> | null)?.repos;
+          setCaps({ live: true, repos: Array.isArray(repos) ? repos : [job.repo] });
+          setTraceRepo(job.repo);
+          setTraceError(`${job.repo} is mapped. Describe a failure and select Trace.`);
+          setJob(null);
+          return;
+        }
+        const nextGraph = await fetchJson(`/api/artifacts/chaosmap?repo=${job.id}`);
+        const simulation = parseSimulation(await fetchJson(`/api/artifacts/simulation?repo=${job.id}`));
+        if (!isGraphView(nextGraph) || !simulation) {
+          setTraceError("The trace finished but its result could not be read.");
+          return;
+        }
+        setPlaying(false);
+        setActiveStep(0);
+        setSelectedStep(null);
+        setMode("path");
+        setFault(question.trim());
+        setGraph(nextGraph);
+        setHops(simulation.hops);
+        setTestCode(simulation.testCode);
+        setBench(null);
+        setEvidence({});
+        setOrigin("live");
+        setJob(null);
+      });
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [job, question]);
+
+  const busy = job?.status === "running";
+
+  const runTrace = async () => {
+    setTraceError(null);
+    const response = await fetch("/api/trace", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ repo: traceRepo, fault: question }),
+    }).catch(() => null);
+    const data = (await response?.json().catch(() => null)) as { id?: string; error?: string } | null;
+    if (!response?.ok || !data?.id) {
+      setTraceError(data?.error ?? "Live tracing needs the ChaosMap dev server.");
+      return;
+    }
+    setJob({ id: data.id, kind: "trace", repo: traceRepo, status: "running", line: "" });
+  };
 
   const maxStep = hops.length > 0 ? Math.max(...hops.map((hop) => hop.hop)) : 0;
   const hopAt = useCallback((step: number) => hops.find((hop) => hop.hop === step), [hops]);
@@ -780,6 +984,22 @@ export default function App() {
     document.querySelector(".sequence__row--now")?.scrollIntoView({ block: "nearest" });
   }, [activeStep, isPhone, mode]);
 
+  const chooseScenario = (id: string) => {
+    const next = REPLAY_SCENARIOS.find((candidate) => candidate.id === id);
+    if (!next) return;
+    setPlaying(false);
+    setActiveStep(0);
+    setSelectedStep(null);
+    setScenarioId(id);
+    setFault(id);
+    setOrigin("replay");
+    setGraph(REPLAY_GRAPH);
+    setBench(REPLAY_BENCH);
+    setHops(next.hops);
+    setTestCode(next.testCode);
+    setEvidence(next.evidence);
+  };
+
   const reset = () => {
     setPlaying(false);
     setActiveStep(0);
@@ -800,7 +1020,7 @@ export default function App() {
   };
 
   const actionLabel =
-    activeStep === 0 ? "Trace impact" : playing ? "Pause" : activeStep >= maxStep ? "Replay" : "Resume";
+    activeStep === 0 ? "Play" : playing ? "Pause" : activeStep >= maxStep ? "Replay" : "Resume";
 
   return (
     <div className={selectedHop ? "app inspecting" : "app"}>
@@ -844,62 +1064,164 @@ export default function App() {
 
       <main className="main">
         <div className="intro">
-          <div className="intro__text">
-            <div className="project">
-              {graph.repo.name} <span>/</span> {graph.repo.commitSha.slice(0, 7)}
-            </div>
-            <h1 className="intro__title">{fault === "duplicate-webhook" ? "Duplicate webhook" : "Impact trace"}</h1>
-            <p className="intro__line" aria-live="polite">
-              {activeHop
-                ? stepConsequence(activeHop, consequences)
-                : fault === "duplicate-webhook" ? "What happens if the same event arrives twice?" : fault}
-            </p>
-          </div>
-          <div className="controls" role="group" aria-label="Trace controls">
-            <button type="button" className="action" onClick={playing ? () => setPlaying(false) : trace}>
-              <svg
-                aria-hidden="true"
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+          <form
+            className="composer"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!busy) void runTrace();
+            }}
+          >
+            <div className="composer__field composer__field--repo">
+              <label className="composer__label" htmlFor="repo">
+                Repository
+              </label>
+              <select
+                id="repo"
+                className="composer__select"
+                value={traceRepo || "__none"}
+                disabled={busy}
+                onChange={(event) => {
+                  if (event.target.value === "__add") {
+                    setAddOpen(true);
+                    return;
+                  }
+                  setTraceRepo(event.target.value);
+                }}
               >
-                <path d={playing ? "M8 5v14M16 5v14" : "M2 12h5l3-8 4 16 3-8h5"} />
-              </svg>
-              {actionLabel}
+                {caps && caps.repos.length > 0 ? (
+                  caps.repos.map((repo) => (
+                    <option key={repo} value={repo}>
+                      {repo}
+                    </option>
+                  ))
+                ) : (
+                  <option value="__none">dub (examples only)</option>
+                )}
+                <option value="__add">Add a repository…</option>
+              </select>
+            </div>
+            <div className="composer__field composer__field--grow">
+              <label className="composer__label" htmlFor="what-fails">
+                What fails?
+              </label>
+              <input
+                id="what-fails"
+                className="composer__input"
+                value={question}
+                placeholder="The database times out while old links are being deleted"
+                onChange={(event) => setQuestion(event.target.value)}
+                disabled={busy}
+              />
+            </div>
+            <button
+              type="submit"
+              className="action composer__go"
+              disabled={!caps?.live || !traceRepo || question.trim().length < 4 || busy}
+            >
+              {job?.kind === "trace" && busy ? "Tracing" : "Trace"}
             </button>
-            <div className="stepper">
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => stepBy(-1)}
-                disabled={activeStep <= 1}
-                aria-label="Previous step"
-              >
-                ‹
-              </button>
-              <span className="step-meter" aria-live="polite">
-                {activeStep === 0 ? "Ready" : `Step ${activeStep} of ${maxStep}`}
-              </span>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => stepBy(1)}
-                disabled={activeStep >= maxStep}
-                aria-label="Next step"
-              >
-                ›
-              </button>
+            <p className="composer__note" aria-live="polite">
+              {busy && job ? (
+                <>
+                  <span className="composer__pulse" aria-hidden="true" />
+                  {job.kind === "map"
+                    ? `Savant is reading all of ${job.repo} to map it. This takes a few minutes and happens once.`
+                    : `Savant is reading all of ${job.repo} to follow this failure. This takes a few minutes.`}
+                  {job.line ? <small>{job.line}</small> : null}
+                </>
+              ) : traceError ? (
+                traceError
+              ) : !caps ? (
+                "Live tracing runs from the ChaosMap dev server. Open a saved example below."
+              ) : !caps.live ? (
+                "Add SUBQ_API_KEY to .env to trace your own failures. Until then, open a saved example below."
+              ) : caps.repos.length === 0 ? (
+                "Add a repository to trace failures in it, or open a saved example below."
+              ) : (
+                "Describe any failure in plain words. Savant reads the whole repository and follows it."
+              )}
+            </p>
+          </form>
+
+          <div className="result-head">
+            <div className="intro__text">
+              <div className="project">
+                <span className="project__repo">
+                  {graph.repo.name} <span>/</span> {graph.repo.commitSha.slice(0, 7)}
+                </span>
+                <label className="example">
+                  <span className="example__label">Saved example</span>
+                  <select
+                    className="example__select"
+                    value={origin === "replay" ? scenarioId : "__live"}
+                    onChange={(event) => chooseScenario(event.target.value)}
+                  >
+                    {origin === "live" ? (
+                      <option value="__live" disabled>
+                        Choose one
+                      </option>
+                    ) : null}
+                    {REPLAY_SCENARIOS.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <h1 className="intro__title">
+                {origin === "replay" ? scenario.title : fault === "duplicate-webhook" ? "Duplicate webhook" : "Your trace"}
+              </h1>
+              <p className="intro__line" aria-live="polite">
+                {activeHop
+                  ? stepConsequence(activeHop, consequences)
+                  : origin === "replay"
+                    ? scenario.question
+                    : fault === "duplicate-webhook" ? "What happens if the same event arrives twice?" : fault}
+              </p>
             </div>
-            {activeStep > 0 ? (
-              <button type="button" className="quiet-btn" onClick={reset}>
-                Reset
+            <div className="controls" role="group" aria-label="Playback">
+              <button type="button" className="action" onClick={playing ? () => setPlaying(false) : trace}>
+                <svg
+                  aria-hidden="true"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d={playing ? "M7 5h3v14H7zM14 5h3v14h-3z" : "M8 5v14l11-7z"} />
+                </svg>
+                {actionLabel}
               </button>
-            ) : null}
+              <div className="stepper">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => stepBy(-1)}
+                  disabled={activeStep <= 1}
+                  aria-label="Previous step"
+                >
+                  ‹
+                </button>
+                <span className="step-meter" aria-live="polite">
+                  {activeStep === 0 ? `${maxStep} steps` : `Step ${activeStep} of ${maxStep}`}
+                </span>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => stepBy(1)}
+                  disabled={activeStep >= maxStep}
+                  aria-label="Next step"
+                >
+                  ›
+                </button>
+              </div>
+              {activeStep > 0 ? (
+                <button type="button" className="quiet-btn" onClick={reset}>
+                  Reset
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -951,6 +1273,7 @@ export default function App() {
                   activeStep={activeStep}
                   selectedStep={selectedStep}
                   playing={playing}
+                  consequences={consequences}
                   onSelect={selectStep}
                 />
               </div>
@@ -983,7 +1306,7 @@ export default function App() {
             <span>Predicted path</span>
             {origin === "replay" ? (
               <span>
-                {REPLAY_MANIFEST.requests.total} requests · {REPLAY_MANIFEST.requests.map.repairs} repair
+                Savant read {millions(REPLAY_MAP_TOKENS)} tokens to map Dub and {millions(scenario.simulateTokens)} to trace this
               </span>
             ) : null}
           </div>
@@ -999,6 +1322,18 @@ export default function App() {
           consequenceText={stepConsequence(selectedHop, consequences)}
           evidenceState={stepStates.get(selectedHop.hop)}
           onClose={() => setSelectedStep(null)}
+        />
+      ) : null}
+
+      {addOpen ? (
+        <AddRepo
+          live={caps?.live === true}
+          onClose={() => setAddOpen(false)}
+          onStarted={(id, repo) => {
+            setAddOpen(false);
+            setTraceError(null);
+            setJob({ id, kind: "map", repo, status: "running", line: "" });
+          }}
         />
       ) : null}
 

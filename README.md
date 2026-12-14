@@ -13,13 +13,15 @@ npm ci
 npm run web
 ```
 
-Open the local URL printed in the terminal. Select **Trace impact** to follow a duplicate webhook through Dub. Select a step to see the code behind it.
+Open the local URL printed in the terminal. Without a key, pick a **Saved example** (duplicate webhook, database timeout or Redis outage) and select **Play** to follow it through Dub step by step. Select a step to see the code behind it.
+
+To trace your own failures, set `SUBQ_API_KEY` in `.env` and restart. Choose **Repository → Add a repository…**, paste a GitHub URL or a local folder path, and Savant maps the whole codebase once. Then type any failure into **What fails?** and select **Trace**. Each step takes a few minutes and uses SubQ credits.
 
 ![Seven predicted effects of a duplicate webhook in Dub](docs/preview.png)
 
 ## How it uses SubQ Savant
 
-Savant reads the packed repository with line numbers to map dependencies. ChaosMap checks the file and line references against the checkout. Savant then reads the code, map and proposed fault together to predict how failures spread. An optional follow-up call drafts a regression test from the traced files.
+Savant reads the packed repository with line numbers to map dependencies: about 4.4 million tokens of Dub in a single request. ChaosMap checks the file and line references against the checkout. Savant then reads the code, map and proposed fault together to predict how failures spread. An optional follow-up call drafts a regression test from the traced files.
 
 ChaosMap draws parallel effects as branches. It flags transitions missing from the map and keeps predictions separate from verified tests.
 

@@ -11,7 +11,7 @@ npm run map -- /path/to/repo --out .chaosmap/example
 npm run simulate -- /path/to/repo --fault "An outbound customer webhook is delivered twice" --out .chaosmap/example
 ```
 
-Inspect the predicted steps in `.chaosmap/example/simulation.json`. Mapping saves the static index as `dependencies.json`. Both commands use the index as a source navigation aid. The bundled web demo uses the Dub replay.
+Inspect the predicted steps in `.chaosmap/example/simulation.json`. Mapping saves the static index as `dependencies.json`. Both commands use the index as a source navigation aid. The web app runs the same two steps for you: **Add a repository…** maps it and **What fails?** traces a failure. The bundled saved examples cover Dub. A run written to `.chaosmap/mine` from the command line also appears when you reload the page.
 
 ## Verify a prediction
 
@@ -35,7 +35,7 @@ npx tsx packages/cli/src/index.ts verify /path/to/repo --simulation .chaosmap/ex
 
 [Scenario expectations](../bench/expected.json) list files and line ranges chosen by hand for the pinned Dub revision. They still need independent review. Retrieval coverage measures which expected files appear in the top 12 BM25 matches. Reasoning coverage measures which appear in the predicted chain. Line overlap requires both the file and the line range to match. Causal support measures how many consecutive predicted steps follow a directed edge in the map. Guard checks measure whether the predicted chain reaches the source lines for known guards or missing guards. None of these scores establishes that the predicted effect occurred.
 
-The bundled replay covers only the duplicate webhook; Redis and database faults are not in it.
+The web demo bundles saved runs for the duplicate webhook, database timeout and Redis outage faults. The comparison scores below cover the same three scenarios.
 
 The combined historical baseline is in [benchmarks](benchmarks.md) and `bench/results-combined.json`. It is re-scored with the current expectations, and all three runs are saved artifacts, not fresh model calls.
 
