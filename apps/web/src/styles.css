@@ -1,3 +1,17 @@
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/bricolage-grotesque.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Public Sans";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/public-sans.woff2") format("woff2");
+}
+
 :root {
   --ink: #0a0f0e;
   --ink-2: #0d1312;
@@ -997,24 +1011,26 @@ button {
 /* Daylight */
 :root {
   color-scheme: light;
-  --ink: #f8f9fd;
+  --ink: #faf9f6;
   --ink-2: #fff;
   --surface: #fff;
-  --surface-2: #eef1ff;
-  --line: #e0e5f0;
-  --line-2: #c7cfe2;
-  --text: #17203e;
-  --muted: #525f7a;
-  --muted-2: #646d85;
-  --sea: #4940d8;
-  --sea-deep: #776de4;
+  --surface-2: #fff1de;
+  --line: #e3e2dc;
+  --line-2: #cbc9bf;
+  --text: #22231f;
+  --muted: #55564f;
+  --muted-2: #686960;
+  --sea: #ab380a;
+  --sea-deep: #df6529;
   --amber: #ab5512;
   --coral: #bd3152;
   --ivory: #fff;
-  --serif: var(--sans);
+  --sans: "Public Sans", system-ui, sans-serif;
+  --serif: "Bricolage Grotesque", var(--sans);
+  --signal: #ff782f;
 }
 .app {
-  background: #fafbff;
+  background: #faf9f6;
 }
 .topbar {
   background: white;
@@ -1025,7 +1041,7 @@ button {
   gap: 9px;
 }
 .brand__name {
-  font-size: 23px;
+  font: 720 25px var(--serif);
   letter-spacing: -1px;
   font-weight: 710;
 }
@@ -1043,7 +1059,7 @@ button {
 }
 .quiet-btn:hover,
 .icon-btn:hover:not(:disabled) {
-  background: #edf0ff;
+  background: #ffeee0;
   color: var(--sea);
 }
 .topbar .quiet-btn,
@@ -1077,12 +1093,12 @@ button {
 }
 .project span {
   padding: 0 4px;
-  color: #939ab2;
+  color: #a6a69a;
 }
 .intro__title {
-  font-weight: 670;
-  letter-spacing: -0.054em;
-  font-size: clamp(32px, 3.2vw, 53px);
+  font-weight: 650;
+  letter-spacing: -0.05em;
+  font-size: clamp(36px, 3.85vw, 64px);
 }
 .intro__line {
   color: var(--muted);
@@ -1095,15 +1111,19 @@ button {
   min-height: 46px;
 }
 .action {
-  color: white;
-  box-shadow: 0 4px 12px #483ee52b;
-}
-.action span {
-  font-size: 12px;
-  padding-right: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: var(--signal);
+  color: #211709;
+  font: 680 16px var(--serif);
+  letter-spacing: -0.02em;
+  box-shadow: inset 0 -2px 0 #7f300e24;
+  border-radius: 9px;
 }
 .action:hover {
-  background: #352bbd;
+  background: #ff914e;
 }
 .stepper {
   background: #fff;
@@ -1118,11 +1138,9 @@ button {
   color: var(--text);
 }
 .stage {
-  background:
-    radial-gradient(ellipse at 0 0, #eaf1ff, transparent 62%),
-    radial-gradient(ellipse at 100% 100%, #efeafa, transparent 64%), #f6f8ff;
-  border-radius: 22px;
-  border-color: #dce1f1;
+  background: #f2f1ec;
+  border-radius: 16px;
+  border-color: #dddcd3;
 }
 .stage-foot {
   margin: 16px auto 0;
@@ -1132,8 +1150,8 @@ button {
   color: var(--muted);
 }
 [data-tone="0"] {
-  --tone: #5340d2;
-  --tint: #eae6ff;
+  --tone: #ad4009;
+  --tint: #ffdfc3;
 }
 [data-tone="1"] {
   --tone: #115cb5;
@@ -1162,11 +1180,11 @@ button {
 .step-node {
   width: 235px;
   height: 166px;
-  border-radius: 18px;
+  border-radius: 13px;
   background: white;
   padding: 17px 19px;
-  border: 1px solid #dbe1ef;
-  box-shadow: 0 4px 13px -6px #25356d26;
+  border: 1px solid #d9d8cf;
+  box-shadow: 0 4px 13px -6px #3434271f;
 }
 .step-node__head {
   align-items: center;
@@ -1178,13 +1196,13 @@ button {
   border-radius: 11px;
 }
 .step-node__index {
-  font: 550 13px var(--sans);
+  font: 500 12px var(--mono);
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 .step-node__name {
-  font-size: 16.5px;
-  line-height: 1.28;
-  font-weight: 590;
+  font: 590 17px/1.22 var(--serif);
   letter-spacing: -0.025em;
   margin: 10px 0 4px;
   display: -webkit-box;
@@ -1205,19 +1223,19 @@ button {
   outline: 0;
   box-shadow:
     0 0 0 4px var(--tint),
-    0 8px 24px #26338918;
+    0 8px 24px #50463421;
 }
 .step-node--quiet {
   opacity: 0.73;
 }
 .stage .react-flow__handle {
-  background: #adb8d9;
+  background: #b4b2a6;
   width: 7px;
   height: 7px;
   border-color: white;
 }
 .react-flow__edge.edge--path path {
-  stroke: #7886d0;
+  stroke: #b8683b;
   stroke-width: 2;
 }
 .locate {
@@ -1249,7 +1267,7 @@ button {
 .compare {
   background: white;
   border: 1px solid var(--line);
-  box-shadow: 0 18px 70px #14215b21;
+  box-shadow: 0 18px 70px #47311f21;
   border-radius: 22px;
 }
 .evidence {
@@ -1273,19 +1291,19 @@ button {
   overflow-wrap: anywhere;
 }
 .source-lines {
-  background: #162043;
-  color: #e3edff;
+  background: #262721;
+  color: #fff7e8;
   font-size: 13px;
   overflow-wrap: anywhere;
   flex-shrink: 0;
 }
 .compare-backdrop {
-  background: #24356938;
+  background: #342f2838;
 }
 .compare__metric {
   padding: 16px 18px;
   border-radius: 14px;
-  background: #f1f4ff;
+  background: #fff0e2;
 }
 .compare__metric strong {
   color: var(--sea);
@@ -1353,7 +1371,7 @@ button {
     gap: 14px;
   }
   .intro__title {
-    font-size: 29px;
+    font-size: clamp(29px, 8.8vw, 37px);
   }
   .controls {
     gap: 6px;
@@ -1362,7 +1380,8 @@ button {
     padding: 0 13px;
   }
   .step-meter {
-    font-size: 12px;
+    font: 550 13px var(--sans);
+    white-space: nowrap;
     min-width: 68px;
   }
   .stepper {
@@ -1387,7 +1406,7 @@ button {
     font-weight: 600;
   }
   .sequence__item--lit:not(:last-child)::before {
-    background: #c8cfe3;
+    background: #d5d2c6;
   }
   .stage-foot {
     margin-top: 8px;
@@ -1418,7 +1437,7 @@ button {
     width: 32px;
     min-width: 32px;
   }
-  .action span {
+  .action svg {
     display: none;
   }
 }
@@ -1445,7 +1464,7 @@ button {
     top: -59px;
   }
   .stage--architecture {
-    background: #eff2ff;
+    background: #f1efe8;
   }
 }
 @media (max-width: 1100px) and (min-width: 941px) {
@@ -1489,5 +1508,22 @@ button {
     height: auto;
     max-height: 94dvh;
     border-radius: 24px 24px 0 0;
+  }
+}
+
+.sequence__consequence {
+  font: 540 17px/1.32 var(--serif);
+  letter-spacing: -0.014em;
+}
+.stepper,
+.topbar .quiet-btn,
+.stage-foot .quiet-btn {
+  border-radius: 9px;
+}
+@media (max-width: 460px) {
+  .action {
+    font-size: 15px;
+    gap: 6px;
+    padding: 0 10px;
   }
 }

@@ -24,11 +24,13 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-assert.ok(contrast("#525f7a", "#fafbff") >= 4.5, "muted text contrast");
-assert.ok(contrast("#646d85", "#fafbff") >= 4.5, "muted-2 text contrast");
-assert.ok(contrast("#bd3152", "#fafbff") >= 4.5, "coral contrast");
-assert.ok(contrast("#ab5512", "#fafbff") >= 4.5, "amber contrast");
-assert.ok(contrast("#4940d8", "#fafbff") >= 4.5, "indigo contrast");
+assert.ok(contrast("#55564f", "#faf9f6") >= 4.5, "muted text contrast");
+assert.ok(contrast("#686960", "#faf9f6") >= 4.5, "muted-2 text contrast");
+assert.ok(contrast("#bd3152", "#faf9f6") >= 4.5, "coral contrast");
+assert.ok(contrast("#ab5512", "#faf9f6") >= 4.5, "amber contrast");
+assert.ok(contrast("#ab380a", "#faf9f6") >= 4.5, "burnt orange contrast");
+
+assert.ok(contrast("#211709", "#ff782f") >= 4.5, "primary button text contrast");
 
 const browser = await chromium.launch();
 

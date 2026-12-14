@@ -322,7 +322,7 @@ function PathBoard({
           className: reached ? "edge edge--path" : "edge edge--quiet",
           markerEnd: {
             type: MarkerType.ArrowClosed,
-            color: reached ? "#687ae0" : "#aebbd3",
+            color: reached ? "#b8683b" : "#bdbbae",
             width: 12,
             height: 12,
           },
@@ -363,7 +363,7 @@ function PathBoard({
         minZoom={0.3}
         onNodeClick={(_, node) => onSelect(Number(node.id.replace("step-", "")))}
       >
-        <Background variant={BackgroundVariant.Dots} gap={21} size={1} color="#c6cfe2" />
+        <Background variant={BackgroundVariant.Dots} gap={21} size={1} color="#c6c4b9" />
       </ReactFlow>
     </div>
   );
@@ -497,7 +497,7 @@ function ArchitectureBoard({
         }}
       >
         <Controls showInteractive={false} />
-        <Background variant={BackgroundVariant.Dots} gap={26} size={1} color="#c6cfe2" />
+        <Background variant={BackgroundVariant.Dots} gap={26} size={1} color="#c6c4b9" />
       </ReactFlow>
     </>
   );
@@ -763,7 +763,7 @@ export default function App() {
         <div className="brand">
           <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
             <path
-              stroke="#483ee5"
+              stroke="#22231f"
               strokeWidth="3"
               fill="none"
               d="M6 8h7q3 0 3 3v10q0 3 3 3h7M6 24h4q2 0 4-4l5-10q1-2 3-2h4"
@@ -774,7 +774,7 @@ export default function App() {
               [6, 24],
               [26, 24],
             ].map(([x, y], i) => (
-              <circle key={i} cx={x} cy={y} r="4" fill={i === 1 ? "#fe805b" : "#483ee5"} />
+              <circle key={i} cx={x} cy={y} r="4" fill={i === 1 ? "#ff7026" : "#22231f"} />
             ))}
           </svg>
           <span className="brand__name">ChaosMap</span>
@@ -812,7 +812,20 @@ export default function App() {
           </div>
           <div className="controls" role="group" aria-label="Trace controls">
             <button type="button" className="action" onClick={playing ? () => setPlaying(false) : trace}>
-              <span aria-hidden="true">{playing ? "Ⅱ" : "▶"}</span> {actionLabel}
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d={playing ? "M8 5v14M16 5v14" : "M2 12h5l3-8 4 16 3-8h5"} />
+              </svg>
+              {actionLabel}
             </button>
             <div className="stepper">
               <button

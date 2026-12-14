@@ -116,3 +116,7 @@ The repository's own tests use temporary hands-written fixtures and injected run
 ## License
 
 ChaosMap is MIT licensed. Short source excerpts in `replay/dub/` are from Dub's AGPL-3.0 code and remain under that license. No source from Dub directories marked `(ee)` is reproduced. See `replay/dub/NOTICE.md` and `replay/dub/DUB-LICENSE.md`.
+
+### Typography
+
+The interface bundles Latin variable fonts from Fontsource for offline use. [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) and [Public Sans](https://github.com/uswds/public-sans) are distributed under the SIL Open Font License 1.1. See [font credits and licenses](apps/web/public/fonts/).
