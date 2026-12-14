@@ -1,21 +1,23 @@
 #!/usr/bin/env node
 import "dotenv/config";
 import { readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, resolve, dirname } from "node:path";
 import { Command } from "commander";
 import {
   BenchExpectedFileSchema,
   ChaosMapSchema,
   mapRepository,
-  modelCitedFiles,
+  draftRegressionTest,
+  type Ref,
   packRepository,
   readJsonFile,
   runBench,
+  scenarioForSimulation,
   savantConfigFromEnv,
   SavantClient,
   simulateRepository,
   SimulationResultSchema,
-  verifyRegressionTest,
+  verifyInIsolation,
   type PackResult,
   type SimulationTrigger,
 } from "@chaosmap/core";
@@ -72,7 +74,7 @@ program
       const client = new SavantClient({
         ...savantConfigFromEnv(),
         timeoutMs: 30 * 60_000,
-        maxRetries: 1,
+        maxRetries: 3,
       });
       const result = await mapRepository({
         root: resolve(repoPath),
@@ -97,6 +99,9 @@ program
   .description("Trace the blast radius of a chaos fault or PR diff")
   .argument("<repoPath>", "path to the repository")
   .option("--fault <text>", "chaos fault, for example \"redis-down\"")
+  .option("--start-node <id>", "first affected graph node for a custom fault")
+  .option("--scenario <id>", "run a predefined benchmark scenario")
+  .option("--expected <file>", "scenario definitions", "bench/expected.json")
   .option("--diff <file>", "path to a git diff or patch file")
   .option("--graph <file>", "path to chaosmap.json")
   .option("--max-repairs <n>", "maximum Savant repair attempts", (value) => Number.parseInt(value, 10))
@@ -104,26 +109,37 @@ program
   .action(
     async (
       repoPath: string,
-      options: { fault?: string; diff?: string; graph?: string; maxRepairs?: number; out?: string },
+      options: { scenario?: string; expected: string; startNode?: string; fault?: string; diff?: string; graph?: string; maxRepairs?: number; out?: string },
     ) => {
       const root = resolve(repoPath);
       const outDir = options.out ?? join(root, ".chaosmap");
       const graphPath = options.graph ?? join(outDir, "chaosmap.json");
       const chaosmap = ChaosMapSchema.parse(await readJsonFile(graphPath));
 
+      if ([options.fault, options.diff, options.scenario].filter(v => v !== undefined).length !== 1 ||
+          (options.startNode !== undefined && !options.fault)) {
+        throw new Error("Choose --scenario, --fault [--start-node] or --diff.");
+      }
       let trigger: SimulationTrigger;
-      if (options.fault !== undefined) {
-        trigger = { kind: "fault", input: options.fault };
-      } else if (options.diff !== undefined) {
+      if (options.scenario !== undefined) {
+        const suite = BenchExpectedFileSchema.parse(await readJsonFile(resolve(options.expected)));
+        const scenario = suite.scenarios.find(s => s.id === options.scenario);
+        if (!scenario || suite.commitSha !== chaosmap.repo.commitSha || suite.repo !== chaosmap.repo.name) {
+          throw new Error("Unknown scenario or mismatched repository revision.");
+        }
+        trigger = { kind: "fault", input: scenario.trigger, ...(scenario.startNode && { startNode: scenario.startNode }) };
+      } else if (options.fault?.trim()) {
+        trigger = { kind: "fault", input: options.fault, ...(options.startNode && { startNode: options.startNode }) };
+      } else if (options.diff) {
         trigger = { kind: "diff", input: await readFile(resolve(options.diff), "utf8") };
       } else {
-        throw new Error("Provide exactly one of --fault <text> or --diff <file>");
+        throw new Error("Provide a nonempty fault or diff.");
       }
 
       const client = new SavantClient({
         ...savantConfigFromEnv(),
         timeoutMs: 30 * 60_000,
-        maxRetries: 1,
+        maxRetries: 3,
       });
       const result = await simulateRepository({
         root,
@@ -179,19 +195,27 @@ program
         "utf8",
       );
 
-      let modelCitedByScenario: Record<string, string[]> | undefined;
+      let modelRefsByScenario: Record<string, Ref[]> | undefined;
+      let modelHopsByScenario: Parameters<typeof runBench>[0]["modelHopsByScenario"] | undefined;
+      let testStatusByScenario: Record<string, "verified" | "unverified" | "pending"> | undefined;
       try {
-        const simulation = SimulationResultSchema.parse(
-          await readJsonFile(options.simulation ?? join(outDir, "simulation.json")),
-        );
-        const scenario = expected.scenarios.find(
-          (candidate) =>
-            candidate.trigger === simulation.trigger.input || candidate.id === simulation.trigger.input,
-        );
-        if (scenario) {
-          modelCitedByScenario = { [scenario.id]: modelCitedFiles(simulation) };
+        const simulationPath = options.simulation ?? join(outDir, "simulation.json");
+        const simulation = SimulationResultSchema.parse(await readJsonFile(simulationPath));
+        const scenario = scenarioForSimulation(expected, simulation);
+        modelRefsByScenario = { [scenario.id]: simulation.hops.map(hop => hop.ref) };
+        modelHopsByScenario = { [scenario.id]: simulation.hops };
+        try {
+          const verification = (await readJsonFile(join(dirname(simulationPath), "verify.json"))) as {
+            status?: string;
+          };
+          testStatusByScenario = {
+            [scenario.id]: verification.status === "TEST_VERIFIED" ? "verified" : "unverified",
+          };
+        } catch {
+          testStatusByScenario = { [scenario.id]: "pending" };
         }
-      } catch {
+      } catch (error) {
+        if (options.simulation || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
         console.log("no saved simulation: reasoning accuracy is pending");
       }
 
@@ -199,7 +223,9 @@ program
         chaosmap,
         snapshot,
         expected,
-        ...(modelCitedByScenario === undefined ? {} : { modelCitedByScenario }),
+        ...(modelRefsByScenario === undefined ? {} : { modelRefsByScenario }),
+        ...(modelHopsByScenario === undefined ? {} : { modelHopsByScenario }),
+        ...(testStatusByScenario === undefined ? {} : { testStatusByScenario }),
         ...(options.topK === undefined ? {} : { topK: options.topK }),
       });
       const benchmarkPath = join(outDir, "benchmark.json");
@@ -210,8 +236,20 @@ program
         console.log(`scenario    ${scenario.id}`);
         console.log(`retrieval   ${percent(scenario.retrievalRecall)} of expected files`);
         console.log(
-          `reasoning   ${scenario.reasoningRecall === null ? "pending" : `${percent(scenario.reasoningRecall)} of expected files`}`,
+          `model cites ${scenario.reasoningRecall === null ? "pending" : `${percent(scenario.reasoningRecall)} of expected files`}`,
         );
+        const lines = scenario.expected.filter(row => row.ragLineOverlap).length;
+        const modelLines = scenario.expected.filter(row => row.modelLineOverlap).length;
+        console.log(`line hits   search ${lines}/${scenario.expected.length}, model ${scenario.modelStatus === "pending" ? "pending" : modelLines + "/" + scenario.expected.length}`);
+        console.log(
+          `causal      ${scenario.causalSupport === null ? "pending" : percent(scenario.causalSupport)} of transitions supported by a graph edge`,
+        );
+        if (scenario.guards.length > 0) {
+          console.log(
+            `guards      ${scenario.guardReach === null ? "pending" : `${scenario.guards.filter(row => row.modelLineOverlap).length}/${scenario.guards.length}`}`,
+          );
+        }
+        console.log(`test        ${scenario.testVerification}`);
         for (const row of scenario.expected) {
           const rag = row.ragRetrieved ? "rag:hit " : "rag:miss";
           const model =
@@ -219,16 +257,34 @@ program
           console.log(`  ${rag} ${model} ${row.file}:${row.startLine}`);
         }
       }
-      console.log(
-        `summary     retrieval ${percent(result.summary.avgRetrievalRecall)} | reasoning ${
-          result.summary.avgReasoningRecall === null
-            ? "pending"
-            : percent(result.summary.avgReasoningRecall)
-        } over ${result.summary.measuredScenarios}/${result.summary.scenarios} scenarios`,
-      );
+      const measured = result.scenarios.filter(row => row.modelStatus === "measured");
+      if (measured.length && result.summary.avgReasoningRecall !== null) {
+        const search = measured.reduce((sum, row) => sum + row.retrievalRecall, 0) / measured.length;
+        console.log(
+          `file coverage on ${measured.length}/${result.scenarios.length} scenarios: search ${percent(search)}, model ${percent(result.summary.avgReasoningRecall)}`,
+        );
+      } else {
+        console.log(`search coverage ${percent(result.summary.avgRetrievalRecall)} | model pending`);
+      }
       console.log(`benchmark   ${benchmarkPath}`);
     },
   );
+
+program
+  .command("generate-test")
+  .description("Draft a Vitest test from a saved trace without executing it")
+  .argument("<repoPath>")
+  .requiredOption("--simulation <file>", "saved simulation.json")
+  .action(async (repoPath: string, options: { simulation: string }) => {
+    const root = resolve(repoPath);
+    const simulation = SimulationResultSchema.parse(await readJsonFile(options.simulation));
+    const outDir = dirname(resolve(options.simulation));
+    const pack = await packRepository({ root, outDir });
+    const result = await draftRegressionTest(root, pack, simulation, new SavantClient(savantConfigFromEnv()));
+    const path = join(outDir, "simulation.with-test.json");
+    await writeFile(path, JSON.stringify(result.simulation, null, 2), { flag: "wx" });
+    console.log("draft", path, result.usage);
+  });
 
 program
   .command("verify")
@@ -237,10 +293,11 @@ program
   .option("--simulation <file>", "path to simulation.json")
   .option("--max-repairs <n>", "maximum Savant repair attempts", (value) => Number.parseInt(value, 10))
   .option("--timeout <ms>", "test process timeout in milliseconds", (value) => Number.parseInt(value, 10))
+  .option("--reviewed-fixture", "run an explicitly reviewed fixture test", false)
   .action(
     async (
       repoPath: string,
-      options: { simulation?: string; maxRepairs?: number; timeout?: number },
+      options: { simulation?: string; maxRepairs?: number; timeout?: number; reviewedFixture?: boolean },
     ) => {
       const root = resolve(repoPath);
       const simulationPath = options.simulation ?? join(root, ".chaosmap", "simulation.json");
@@ -250,8 +307,9 @@ program
         timeoutMs: 10 * 60_000,
         maxRetries: 1,
       });
-      const result = await verifyRegressionTest({
+      const result = await verifyInIsolation({
         root,
+        trust: options.reviewedFixture ? "reviewed" : "generated",
         simulation,
         client,
         ...(options.maxRepairs === undefined ? {} : { maxRepairs: options.maxRepairs }),
@@ -260,8 +318,23 @@ program
       });
       console.log(`status      ${result.status}`);
       console.log(`reason      ${result.reason}`);
+      console.log(`controls    load:${result.controls.load} intendedFailure:${result.controls.intendedFailure}`);
+      console.log(`isolation   ${result.workdirRemoved ? "removed" : "kept"}`);
       console.log(`attempts    ${result.attempts}`);
       console.log(`test        ${result.filename}`);
+      await writeFile(
+        join(dirname(simulationPath), "verify.json"),
+        JSON.stringify(
+          {
+            status: result.status,
+            reason: result.reason,
+            controls: result.controls,
+            filename: result.filename,
+          },
+          null,
+          2,
+        ),
+      );
       console.log("output");
       console.log(result.output.slice(0, 4000));
     },

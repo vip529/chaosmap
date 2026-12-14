@@ -62,3 +62,14 @@ describe("verifyCitations", () => {
     expect(issues).toEqual([]);
   });
 });
+
+it("accepts a function body excerpt but rejects a range that crosses the closing brace", async () => {
+  const root = await makeRepo();
+  const issues = await verifyCitations(root, {
+    nodes: [
+      { id: "body", type: "worker", name: "body", ref: ref(2, 2, "alpha") },
+      { id: "outside", type: "worker", name: "outside", ref: ref(2, 4, "alpha") },
+    ], edges: [],
+  });
+  expect(issues.map(issue => issue.id)).toEqual(["outside"]);
+});

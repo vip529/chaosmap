@@ -1,3 +1,4 @@
+import { snapshotDependencies, dependencyHints } from "./dependencyGraph";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
@@ -45,7 +46,7 @@ function addUsage(a: SavantUsage, b: SavantUsage): SavantUsage {
   };
 }
 
-function buildMapPrompt(pack: PackResult, maxNodes: number): ChatMessage[] {
+export function buildMapPrompt(pack: PackResult, maxNodes: number, graph = snapshotDependencies(pack)): ChatMessage[] {
   const system =
     "You are ChaosMap, an architecture compiler. You read an ENTIRE repository in one context window and return a runtime architecture graph as strict JSON. You never invent files or line numbers.";
 
@@ -72,6 +73,8 @@ Every "ref" is an OBJECT with exactly:
 - "endLine": number
 - "symbol": optional string that appears inside that line range
 Never use "lines", never use a string as a ref, never use "L16-L16" notation.
+
+${dependencyHints(graph)}
 
 REPOSITORY
 ${pack.text}`;
@@ -119,12 +122,13 @@ export async function mapRepository(options: MapOptions): Promise<MapResult> {
   });
   log(`packed ${pack.files.length} files, ${pack.totalLines} lines, ~${pack.estTokens} tokens`);
 
-  const baseMessages = buildMapPrompt(pack, maxNodes);
+  const graph = snapshotDependencies(pack);
+  await mkdir(outDir, { recursive: true });
+  await writeFile(join(outDir, "dependencies.json"), JSON.stringify(graph));
+  const baseMessages = buildMapPrompt(pack, maxNodes, graph);
   let messages = baseMessages;
   let usage: SavantUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
   let lastIssues: string[] = [];
-
-  await mkdir(outDir, { recursive: true });
 
   for (let attempt = 1; attempt <= maxRepair + 1; attempt += 1) {
     log(`Savant map attempt ${attempt}/${maxRepair + 1}`);

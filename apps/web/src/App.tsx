@@ -14,9 +14,8 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { FAULTS } from "./faults";
 import { scenarioConsequences, stepConsequence, type Origin } from "./copy";
-import { layoutGraph, layoutPath } from "./layout";
+import { layoutGraph, layoutCascade } from "./layout";
 import {
   REPLAY_BENCH,
   REPLAY_EVIDENCE,
@@ -42,6 +41,7 @@ interface CircuitNodeData extends Record<string, unknown> {
   dimmed?: boolean;
   selected?: boolean;
   summary?: string;
+  branched?: boolean;
   current?: boolean;
 }
 
@@ -99,20 +99,26 @@ function isHop(value: unknown): value is Hop {
 }
 
 interface SimulationArtifact {
+  commit: string;
+  fault: string;
   hops: Hop[];
   testCode: string | null;
 }
 
 function parseSimulation(value: unknown): SimulationArtifact | null {
   if (typeof value !== "object" || value === null) return null;
-  const candidate = value as { hops?: unknown; regressionTest?: unknown };
+  const candidate = value as { hops?: unknown; regressionTest?: unknown; chaosmapCommit?: unknown;
+    trigger?: { kind?: string; input?: unknown } };
+  if (typeof candidate.chaosmapCommit !== "string" || typeof candidate.trigger?.input !== "string") return null;
   if (!Array.isArray(candidate.hops)) return null;
   let testCode: string | null = null;
   if (typeof candidate.regressionTest === "object" && candidate.regressionTest !== null) {
     const code = (candidate.regressionTest as { code?: unknown }).code;
     if (typeof code === "string") testCode = code;
   }
-  return { hops: candidate.hops.filter(isHop), testCode };
+  if (!candidate.hops.length || !candidate.hops.every(isHop)) return null;
+  return { hops: candidate.hops, testCode, commit: candidate.chaosmapCommit,
+    fault: candidate.trigger.kind === "diff" ? "Code change" : candidate.trigger.input };
 }
 
 async function fetchJson(path: string): Promise<unknown> {
@@ -133,6 +139,7 @@ function parseBench(value: unknown): BenchResult | null {
 }
 
 interface LiveArtifacts {
+  fault: string;
   graph: GraphView;
   hops: Hop[];
   testCode: string | null;
@@ -144,12 +151,14 @@ async function fetchLiveArtifacts(): Promise<LiveArtifacts | null> {
     const graph = await fetchJson(`/api/artifacts/chaosmap?repo=${repo}`);
     if (!isGraphView(graph)) continue;
     const simulation = parseSimulation(await fetchJson(`/api/artifacts/simulation?repo=${repo}`));
+    if (!simulation || simulation.commit !== graph.repo.commitSha) continue;
     const bench = parseBench(await fetchJson(`/api/artifacts/benchmark?repo=${repo}`));
     return {
       graph,
-      hops: simulation?.hops ?? [],
-      testCode: simulation?.testCode ?? null,
-      bench,
+      fault: simulation.fault,
+      hops: simulation.hops,
+      testCode: simulation.testCode,
+      bench: bench?.commitSha === graph.repo.commitSha && bench.repo === graph.repo.name ? bench : null,
     };
   }
   return null;
@@ -208,7 +217,7 @@ function StepNodeView({ data }: NodeProps<StepNode>) {
     >
       <Handle
         type="target"
-        position={i % 4 === 0 ? Position.Top : reverse ? Position.Right : Position.Left}
+        position={data.branched ? Position.Left : i % 4 === 0 ? Position.Top : reverse ? Position.Right : Position.Left}
         className="handle"
       />
       <div className="step-node__head">
@@ -231,7 +240,7 @@ function StepNodeView({ data }: NodeProps<StepNode>) {
       <div className="component">{data.node.name}</div>
       <Handle
         type="source"
-        position={i % 4 === 3 ? Position.Bottom : reverse ? Position.Left : Position.Right}
+        position={data.branched ? Position.Right : i % 4 === 3 ? Position.Bottom : reverse ? Position.Left : Position.Right}
         className="handle"
       />
     </div>
@@ -278,8 +287,8 @@ function PathBoard({
   const { setViewport } = useReactFlow();
   const area = useRef<HTMLDivElement>(null);
 
+  const { positions, parents, branched } = useMemo(() => layoutCascade(hops), [hops]);
   const nodes = useMemo<StepNode[]>(() => {
-    const positions = layoutPath(hops.length);
     const summaries = scenarioConsequences(hops, "duplicate-webhook");
     return hops.map((hop, index) => {
       const node = graph.nodes.find((candidate) => candidate.id === hop.nodeId);
@@ -299,6 +308,7 @@ function PathBoard({
             } satisfies GraphNode),
           severity: hop.severity,
           step: hop.hop,
+          branched,
           summary: summaries?.[index] ?? hop.mechanism,
           current: activeStep === hop.hop,
           ...(reached ? {} : { dimmed: true }),
@@ -306,17 +316,16 @@ function PathBoard({
         },
       };
     });
-  }, [hops, graph, activeStep, selectedStep]);
+  }, [hops, graph, activeStep, selectedStep, positions, branched]);
 
   const edges = useMemo<Edge[]>(
     () =>
-      hops.slice(0, -1).map((hop, index) => {
-        const next = hops[index + 1];
-        const reached = activeStep === 0 || hop.hop < activeStep;
+      hops.flatMap((hop, index) => (parents[index] ?? []).map(parent => {
+        const reached = activeStep === 0 || hop.hop <= activeStep;
         return {
-          id: `edge-${hop.hop}-${next?.hop ?? index + 2}`,
-          source: `step-${hop.hop}`,
-          target: `step-${next?.hop ?? index + 2}`,
+          id: `edge-${parent}-${hop.hop}`,
+          source: `step-${parent}`,
+          target: `step-${hop.hop}`,
           type: "smoothstep",
           animated: reached && playing,
           className: reached ? "edge edge--path" : "edge edge--quiet",
@@ -327,8 +336,8 @@ function PathBoard({
             height: 12,
           },
         };
-      }),
-    [hops, activeStep, playing],
+      })),
+    [hops, parents, activeStep, playing],
   );
 
   useEffect(() => {
@@ -509,6 +518,7 @@ function EvidencePanel({
   code,
   testCode,
   consequenceText,
+  evidenceState,
   onClose,
 }: {
   hop: Hop;
@@ -516,6 +526,7 @@ function EvidencePanel({
   code: string;
   testCode: string | null;
   consequenceText: string;
+  evidenceState: { label: string; detail: string } | undefined;
   onClose: () => void;
 }) {
   return (
@@ -536,6 +547,21 @@ function EvidencePanel({
         {hop.ref ? `${hop.ref.file}:${hop.ref.startLine}-${hop.ref.endLine}` : "No saved location"}
       </div>
       <Outcome severity={hop.severity} />
+      {evidenceState ? (
+        <div className="evidence__state">
+          <span>{evidenceState.label}</span>
+          <em>{evidenceState.detail}</em>
+        </div>
+      ) : null}
+      <div className="evidence__lineage">
+        {hop.effect ? <span>{hop.effect}</span> : null}
+        {hop.predecessors && hop.predecessors.length > 0 ? (
+          <span>follows step {hop.predecessors.join(", ")}</span>
+        ) : null}
+        {hop.branch ? <span>{hop.branch} branch</span> : null}
+        {hop.terminal ? <span>terminal</span> : null}
+        {hop.guardCondition ? <span>guard: {hop.guardCondition}</span> : null}
+      </div>
       <p className="evidence__consequence">{consequenceText}</p>
       {code ? (
         <pre className="source-lines">{code}</pre>
@@ -572,7 +598,7 @@ function ScenarioRow({ scenario }: { scenario: BenchScenarioView }) {
   );
 }
 
-function ComparePanel({ bench, onClose }: { bench: BenchResult | null; onClose: () => void }) {
+function ComparePanel({ bench, source, onClose }: { source: string; bench: BenchResult | null; onClose: () => void }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -644,7 +670,7 @@ function ComparePanel({ bench, onClose }: { bench: BenchResult | null; onClose: 
         ) : (
           <p className="compare__note">No saved comparison for this run.</p>
         )}
-        <div className="compare__foot">Saved replay · dub @ d491d09</div>
+        <div className="compare__foot">{source}</div>
       </div>
     </div>
   );
@@ -657,7 +683,7 @@ export default function App() {
   const [selectedStep, setSelectedStep] = useState<number | null>(null);
   const [mode, setMode] = useState<"path" | "architecture">("path");
   const [compareOpen, setCompareOpen] = useState(false);
-  const fault = FAULTS[0]?.id ?? "duplicate-webhook";
+  const [fault, setFault] = useState("duplicate-webhook");
   const [graph, setGraph] = useState<GraphView>(REPLAY_GRAPH);
   const [hops, setHops] = useState<Hop[]>(REPLAY_HOPS);
   const [testCode, setTestCode] = useState<string | null>(REPLAY_TEST_CODE);
@@ -671,6 +697,7 @@ export default function App() {
     let cancelled = false;
     void fetchLiveArtifacts().then((data) => {
       if (cancelled || !data) return;
+      setFault(data.fault);
       setGraph(data.graph);
       setHops(data.hops);
       setTestCode(data.testCode);
@@ -691,6 +718,24 @@ export default function App() {
     : undefined;
   const activeHop = activeStep > 0 ? hopAt(activeStep) : undefined;
   const evidenceCode = sourceExcerpt ?? (selectedHop ? evidence[selectedHop.nodeId] : undefined) ?? "";
+
+  const stepStates = useMemo(() => {
+    const edges = new Set(graph.edges.map((edge) => `${edge.from}->${edge.to}`));
+    const map = new Map<number, { label: string; detail: string }>();
+    const { parents } = layoutCascade(hops);
+    const byStep = new Map(hops.map(hop => [hop.hop, hop.nodeId]));
+    hops.forEach((hop, index) => {
+      const hasEdge = parents[index]?.every(parent => edges.has(`${byStep.get(parent)}->${hop.nodeId}`));
+      const detail =
+        index === 0
+          ? "Entry step; there is no upstream transition to validate."
+          : hasEdge
+            ? "The map has a directed edge, but that alone is not source support."
+            : "At least one incoming step has no confirmed map edge.";
+      map.set(hop.hop, { label: "Predicted", detail });
+    });
+    return map;
+  }, [graph, hops]);
 
   useEffect(() => {
     if (!playing) return;
@@ -803,11 +848,11 @@ export default function App() {
             <div className="project">
               {graph.repo.name} <span>/</span> {graph.repo.commitSha.slice(0, 7)}
             </div>
-            <h1 className="intro__title">Duplicate webhook</h1>
+            <h1 className="intro__title">{fault === "duplicate-webhook" ? "Duplicate webhook" : "Impact trace"}</h1>
             <p className="intro__line" aria-live="polite">
               {activeHop
                 ? stepConsequence(activeHop, consequences)
-                : "What happens if the same event arrives twice?"}
+                : fault === "duplicate-webhook" ? "What happens if the same event arrives twice?" : fault}
             </p>
           </div>
           <div className="controls" role="group" aria-label="Trace controls">
@@ -889,6 +934,8 @@ export default function App() {
                           {hop.hop}
                         </span>
                         <span className="sequence__consequence">
+                          {hop.predecessors?.length && (hop.predecessors.length > 1 || hop.predecessors[0] !== hop.hop - 1)
+                            ? <small>After step {hop.predecessors.join(", ")} · </small> : null}
                           {stepConsequence(hop, consequences)}
                         </span>
                       </button>
@@ -950,11 +997,12 @@ export default function App() {
           code={evidenceCode}
           testCode={testCode}
           consequenceText={stepConsequence(selectedHop, consequences)}
+          evidenceState={stepStates.get(selectedHop.hop)}
           onClose={() => setSelectedStep(null)}
         />
       ) : null}
 
-      {compareOpen ? <ComparePanel bench={bench} onClose={() => setCompareOpen(false)} /> : null}
+      {compareOpen ? <ComparePanel source={`${origin === "live" ? "Local run" : "Saved replay"} · ${graph.repo.name} @ ${graph.repo.commitSha.slice(0, 7)}`} bench={bench} onClose={() => setCompareOpen(false)} /> : null}
     </div>
   );
 }

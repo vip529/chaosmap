@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@babel/parser": "^7.29.19",
     "ignore": "^7.0.17",
     "minisearch": "^7.2.0",
     "zod": "^4.6.7"

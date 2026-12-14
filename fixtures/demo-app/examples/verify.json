@@ -1,0 +1,9 @@
+{
+  "status": "TEST_VERIFIED",
+  "reason": "reproduced the expected failure: usage limit exceeded",
+  "controls": {
+    "load": true,
+    "intendedFailure": true
+  },
+  "filename": "duplicate-webhook.chaosmap.test.ts"
+}

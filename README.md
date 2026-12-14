@@ -19,9 +19,11 @@ Open the local URL printed in the terminal. Select **Trace impact** to follow a 
 
 ## How it uses SubQ Savant
 
-Savant reads the packed repository with line numbers to map dependencies. ChaosMap checks the file and line references against the checkout. Savant then reads the code, map and proposed fault together to predict the chain of effects and draft a regression test.
+Savant reads the packed repository with line numbers to map dependencies. ChaosMap checks the file and line references against the checkout. Savant then reads the code, map and proposed fault together to predict how failures spread. An optional follow-up call drafts a regression test from the traced files.
 
-The [saved run](replay/dub/manifest.json) used 2,235,548 input tokens for the simulation. The seven steps are predictions. Only the duplicate webhook has a saved result across the three comparison scenarios.
+ChaosMap draws parallel effects as branches. It flags transitions missing from the map and keeps predictions separate from verified tests.
+
+The [bundled webhook replay](replay/dub/manifest.json) used 2,235,548 input tokens for the simulation. In a [separate three-scenario evaluation](docs/benchmarks.md), Savant covered 61% of expected source ranges and search covered 53%. Only 3 of 14 predicted transitions matched a forward map edge. One generated test reproduced a missed cache cleanup in [Docker with mocked services](sandbox/README.md).
 
 [Analyze your own repository, verify tests and compare results](docs/usage.md)
 

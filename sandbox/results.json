@@ -1,0 +1,57 @@
+{
+  "environment": {
+    "docker": "29.9.1",
+    "platform": "Docker Desktop, overlayfs, 8 cpu",
+    "image": "chaosmap-vitest:node24",
+    "base": "node:24-slim",
+    "vitest": "5.1.2",
+    "network": "none",
+    "user": "node (uid 1000)",
+    "capabilities": "dropped",
+    "noNewPrivileges": true,
+    "memory": "1g",
+    "cpus": 1,
+    "pidsLimit": 256,
+    "hostMounts": "none"
+  },
+  "controls": {
+    "passing": "passed",
+    "failing": "failed as expected"
+  },
+  "tests": [
+    {
+      "scenario": "duplicate-webhook",
+      "test": "apps/web/tests/webhooks/callback-duplicate-delivery.chaosmap.test.ts",
+      "loaderFailure": false,
+      "intendedAssertionObserved": true,
+      "expectedFailure": "expected \"handleWebhookFailure\" to be called 1 times, but got 2 times",
+      "classification": "INTENDED_FAILURE_OBSERVED",
+      "log": ".chaosmap/sandbox/results/duplicate-webhook.log"
+    },
+    {
+      "scenario": "redis-down",
+      "test": "apps/web/tests/metatags/metatags-redis-outage.chaosmap.test.ts",
+      "loaderFailure": false,
+      "intendedAssertionObserved": true,
+      "expectedFailure": "recordMetatags rejection escaped waitUntil: Error: Redis connection refused",
+      "classification": "INTENDED_FAILURE_OBSERVED",
+      "log": ".chaosmap/sandbox/results/redis-down.log"
+    },
+    {
+      "scenario": "db-timeout",
+      "test": "tests/links/link-retention-transaction-timeout.chaosmap.test.ts",
+      "loaderFailure": "initial run: missing @/lib/storage/assert-safe-storage-key stub; resolved without changing the test",
+      "intendedAssertionObserved": true,
+      "expectedFailure": "expected \"linkCacheDeleteMany\" to have been called 1 times, but got 0 times",
+      "actualFailure": "expected \"vi.fn()\" to be called 1 times, but got 0 times",
+      "classification": "INTENDED_BEHAVIOR_OBSERVED_DECLARED_TEXT_MISMATCH",
+      "log": ".chaosmap/sandbox/results/db-timeout.log"
+    }
+  ],
+  "limitations": [
+    "Stubs replace external modules and some internal infrastructure, so this is not a complete Dub runtime.",
+    "A passing or failing test here shows behavior under mocks, not production behavior.",
+    "The db-timeout declared assertion text does not match Vitest's generic mock message, so it is not strictly verified.",
+    "No test was adapted. Only the harness stubs changed between runs."
+  ]
+}

@@ -1,3 +1,5 @@
+import { predecessorsOf } from "../../../packages/core/src/cascade";
+import type { Hop } from "./types";
 import type { GraphNode } from "./types";
 
 export function laneOf(type: GraphNode["type"]): number {
@@ -40,4 +42,24 @@ export function layoutGraph(graph: { nodes: GraphNode[] }): PositionedNode[] {
       position: { x: 40 + lane * 330, y: 40 + index * 150 },
     };
   });
+}
+
+export function layoutCascade(hops: Pick<Hop, "hop" | "predecessors">[]) {
+  const parents = predecessorsOf(hops);
+  const branched = parents.some((list, i) => list.length > 1 || (i > 0 && list[0] !== hops[i - 1]?.hop));
+  if (!branched) return { parents, branched, positions: layoutPath(hops.length) };
+  const depths = new Map<number, number>();
+  const widths = new Map<number, number>();
+  const cells = hops.map((hop, i) => {
+    const depth = Math.max(0, ...(parents[i] ?? []).map(n => (depths.get(n) ?? 0) + 1));
+    depths.set(hop.hop, depth);
+    const lane = widths.get(depth) ?? 0;
+    widths.set(depth, lane + 1);
+    return { depth, lane };
+  });
+  const widest = Math.max(...widths.values());
+  const positions = cells.map(({ depth, lane }) => ({
+    x: depth * 310, y: (lane + (widest - (widths.get(depth) ?? 1)) / 2) * 210,
+  }));
+  return { parents, branched, positions };
 }
